@@ -1,13 +1,10 @@
-// Dán cấu hình Firebase của bạn vào đây (Firebase console → Project settings → Your apps → Web app → Config).
-// Để null thì app vẫn chạy, nhưng chỉ lưu trên trình duyệt đang dùng (không đồng bộ).
-window.FIREBASE_CONFIG = null;
-/* Ví dụ:
+// Cấu hình Firebase (project weekly-hours-5855c). Đây là thông tin công khai của web app, không phải mật khẩu;
+// dữ liệu được bảo vệ bằng quy tắc trong firestore.rules (mỗi tài khoản chỉ đọc/ghi dữ liệu của mình).
 window.FIREBASE_CONFIG = {
-  apiKey: "...",
-  authDomain: "weekly-hours-xxxx.firebaseapp.com",
-  projectId: "weekly-hours-xxxx",
-  storageBucket: "weekly-hours-xxxx.appspot.com",
-  messagingSenderId: "...",
-  appId: "..."
+  apiKey: "AIzaSyCgnuFyrvn40PWEOiogU33KRW3OI_kSjgM",
+  authDomain: "weekly-hours-5855c.firebaseapp.com",
+  projectId: "weekly-hours-5855c",
+  storageBucket: "weekly-hours-5855c.firebasestorage.app",
+  messagingSenderId: "69871722195",
+  appId: "1:69871722195:web:835a7c0dcca213c7a97e26"
 };
-*/
