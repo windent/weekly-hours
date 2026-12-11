@@ -25,6 +25,34 @@ pre,.scroll{overflow-x:auto}
 .pri{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--pc);background:color-mix(in srgb,var(--pc) 11%,transparent);border-radius:6px;padding:2px 8px 2px 6px;white-space:nowrap;line-height:18px}
 .pribtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:15px;white-space:nowrap}.pribtn:hover{border-color:var(--ink)}.pribtn .chev{color:var(--mute);margin-left:2px}
 #pripop{position:fixed;z-index:80;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px}#pripop button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;text-align:left;color:inherit}#pripop button:hover,#pripop button:focus-visible{background:var(--bg);outline:none}
+.wk.wkoff{visibility:hidden}
+@media(max-width:700px){
+ header{position:relative}
+ .top{display:block!important}.top>.row{display:block!important;width:100%}.top h1{font-size:20px!important;line-height:32px;margin-right:96px}
+ #hdrbtns{position:absolute;top:calc(10px + env(safe-area-inset-top));right:14px}#hdrbtns .btn{min-height:32px;padding:0 10px}
+ #secs.seg.secs{display:flex!important;width:100%!important;margin-top:8px}#secs.secs button{flex:1 1 0;min-height:36px!important;padding:0 4px!important;font-size:14px!important;white-space:nowrap}
+ .wk{margin-top:8px;width:100%;justify-content:space-between}.wk.wkoff{display:none}.wk .btn{min-height:34px!important;padding:0 10px!important;font-size:13px}.wk b{font-size:14px!important}
+ #syncrow{margin-top:6px!important}#sync{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ nav.tabs{overflow-x:auto;scrollbar-width:none}nav.tabs::-webkit-scrollbar{display:none}nav.tabs button{flex:1 0 auto;min-height:52px!important;padding:0 6px!important;font-size:13px!important}
+ main{padding-top:8px!important}
+ h2{font-size:17px!important;margin:18px 0 8px!important}
+ .panel{padding:12px!important;border-radius:12px}
+ .panel .row{gap:8px}
+ .panel .row>input:not([type=checkbox]):not([type=hidden]),.panel .row>select,.panel .row>.csel,.panel .row>span[style*="flex"]{max-width:none!important;flex:1 1 100%!important;width:100%}
+ .panel .row>select#mf-cur,.panel .row>select#ch-cur{flex:0 0 96px!important}
+ .panel .row>input#mf-amt,.panel .row>input#ch-amt{flex:1 1 calc(100% - 104px)!important}
+ .panel .row>select#mf-cat,.panel .row>select#mf-scope,.panel .row>input#mf-date,.panel .row>input#mf-ch,.panel .row>input#mf-acc,.panel .row>input#mf-doc{flex:1 1 calc(50% - 4px)!important}
+ .panel .row>label.row{flex:1 1 calc(50% - 4px);flex-direction:column;align-items:stretch!important;gap:2px!important}.panel .row>label.row input{width:100%!important}
+ .pribtn{flex:1 1 calc(50% - 4px);justify-content:flex-start}.pribtn .chev{margin-left:auto}
+ .panel .row>.btn.pri,[data-act=tdadd],[data-act=madd],[data-act=chadd]{flex:1 1 100%;min-height:44px;text-align:center;justify-content:center;font-size:15px}
+ .panel .row>.seg{flex:1 1 100%}.panel .row>.seg button{flex:1}
+ .td{grid-template-columns:24px minmax(0,1fr) auto;gap:8px;padding:9px 0}.td .t{font-size:15px;line-height:1.35}.td .btn.sm{min-height:30px;padding:0 8px;font-size:12px}
+ .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}.chip{flex:none;min-height:36px;padding:6px 12px;font-size:14px}
+ .kpis{gap:12px!important}.kpis .small{font-size:12px}
+ .card{padding:12px 14px}.acts .btn{min-height:36px;padding:0 9px;font-size:13px}
+ .tx{gap:8px}.tx .btn{min-height:32px}
+ p.small.mute{font-size:12px}
+}
 .bdg{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--brick);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;margin-left:6px;vertical-align:1px}
 .bell{position:relative;display:inline-flex;align-items:center;gap:0}.bell .bdg{position:absolute;top:-7px;right:-8px;margin:0}
 .td{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start;border-bottom:1px solid var(--line);padding:10px 0}.td input[type=checkbox]{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:var(--brick)}
@@ -49,7 +77,7 @@ main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 @media(max-width:700px){nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:var(--panel);border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;z-index:20;padding-bottom:env(safe-area-inset-bottom)}nav.tabs button{padding:0 8px;font-size:14px;border-bottom:0;border-top:3px solid transparent}nav.tabs button.on{border-top-color:var(--brick)}body{padding-bottom:140px}}
 </style>
 <header><div class="top"><div class="row" style="gap:16px"><h1>Weekly Hours</h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
-<div class="row" style="justify-content:space-between;margin-top:6px"><span id="sync">Đang kết nối…</span><span class="row" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></span></div>
+<div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span id="sync">Đang kết nối…</span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></span></div>
 <nav class="tabs" id="tabs"><button data-act="tab" data-v="today">Hôm nay</button><button data-act="tab" data-v="plan">Kế hoạch</button><button data-act="tab" data-v="log">Nhật ký</button><button data-act="tab" data-v="review">Review</button><button data-act="tab" data-v="stats">Thống kê</button></nav></header>
 <style>
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -189,10 +217,10 @@ function frac(w){const i=dayIdx(w),tot=w.quota.reduce((a,b)=>a+(+b||0),0);if(!to
 const isCur=()=>S.week===monday(new Date());
 const tById=(w,id)=>w.tasks.find(t=>t.id===id);
 // ---------- views ----------
-function render(){const mv=S.sec==='money',tv=S.sec==='todo';updBadges();document.querySelector('.wk').style.visibility=tv?'hidden':'';const lo=$('#logout');if(lo)lo.hidden=!S.user;
+function render(){const mv=S.sec==='money',tv=S.sec==='todo';updBadges();document.querySelector('.wk').classList.toggle('wkoff',tv);const lo=$('#logout');if(lo)lo.hidden=!S.user;
  document.querySelectorAll('#secs button').forEach(x=>x.classList.toggle('on',x.dataset.v===S.sec));
  const T=tv?[['open','Đang làm'],['soon','Sắp đến hạn'],['done','Đã xong']]:mv?[['over','Tổng quan'],['tx','Giao dịch'],['ch','Theo kênh'],['bud','Ngân sách & KD'],['year','Sổ sách năm']]:[['today','Hôm nay'],['plan','Kế hoạch'],['log','Nhật ký'],['review','Review'],['stats','Thống kê']],cv=tv?S.tview:mv?S.mview:S.view;
- $('#tabs').innerHTML=T.map(([v,l])=>`<button data-act="tab" data-v="${v}" class="${v===cv?'on':''}">${l}</button>`).join('');$('#wklabel').textContent=mv?(S.mview==='year'?`Năm ${S.month.slice(0,4)}`:`Tháng ${+S.month.slice(5)}/${S.month.slice(0,4)}`):`${dm(S.week)} – ${dm(addD(S.week,6))}/${parse(addD(S.week,6)).getFullYear()}`;$('#nowbtn').textContent=mv?'Tháng này':'Tuần này';
+ const SH={'Ngân sách & KD':'Ngân sách','Sổ sách năm':'Sổ năm','Theo kênh':'Kênh','Sắp đến hạn':'Sắp hạn','Tổng quan':'Tổng quan'},sm=innerWidth<=700;$('#tabs').innerHTML=T.map(([v,l])=>`<button data-act="tab" data-v="${v}" class="${v===cv?'on':''}">${sm&&SH[l]?SH[l]:l}</button>`).join('');$('#wklabel').textContent=mv?(S.mview==='year'?`Năm ${S.month.slice(0,4)}`:`Tháng ${+S.month.slice(5)}/${S.month.slice(0,4)}`):`${dm(S.week)} – ${dm(addD(S.week,6))}/${parse(addD(S.week,6)).getFullYear()}`;$('#nowbtn').textContent=mv?'Tháng này':'Tuần này';
  const ae=document.activeElement,sel=ae&&ae.closest&&ae.closest('#app')&&ae.dataset&&ae.dataset.act?ae.tagName.toLowerCase()+['act','id','f','i','k','l','d'].filter(k=>ae.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(ae.dataset[k])}"]`).join(''):null;
  renderInner();if(sel){const el=$('#app').querySelector(sel);if(el&&el!==ae)el.focus()}}
 function renderInner(){const a=$('#app');if(S.needLogin){a.innerHTML=`<div class="panel empty"><h2 style="margin:0">Đăng nhập để dùng Weekly Hours</h2><p class="mute">Dữ liệu lưu trong tài khoản Google của bạn và đồng bộ trên mọi thiết bị.</p><button class="btn pri" data-act="login">Đăng nhập bằng Google</button></div>`;return}if(S.sec==='todo'){a.innerHTML=todoV();return}if(S.sec==='money'){a.innerHTML=moneyV();return}if(S.wk===undefined){a.innerHTML='<div class="panel empty"><p>Đang tải dữ liệu…</p></div>';return}
