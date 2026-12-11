@@ -105,7 +105,7 @@ main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 .empty{text-align:center;padding:40px 18px}.empty p{max-width:520px;margin:8px auto 18px}
 @media(max-width:600px){.sum{grid-template-columns:1fr}}
 </style>
-<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main>
+<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · bản 11/12/2026 23:30</footer>
 <style>
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:2px solid var(--ink)}
 td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -690,6 +690,7 @@ document.addEventListener('change',e=>{const el=e.target,a=el.dataset.act,w=S.wk
 document.addEventListener('keydown',e=>{if(!$('#pripop').hidden){if(e.key==='Escape'){$('#pripop').hidden=true;return}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...$('#pripop').querySelectorAll('button')],k=bs.indexOf(document.activeElement);bs[(k+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus();return}}if(e.key==='Enter'&&e.target.id==='cat-new'){e.preventDefault();$('[data-act=catnew]')?.click();return}if(e.key==='Enter'&&e.target.id==='td-text'){e.preventDefault();$('[data-act=tdadd]')?.click();return}if(e.key==='Enter'&&(e.target.id==='mf-amt'||e.target.id==='mf-note')){e.preventDefault();$('[data-act=madd]')?.click();return}if(e.key==='Escape'){closeModal();$('#focus').hidden=true}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});$('#catm').addEventListener('click',e=>{if(e.target.id==='catm')$('#catm').hidden=true});
 render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!navigator.serviceWorker.controller)return;rl=true})}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker?.getRegistration().then(r=>r&&r.update())});
 }
 </script></body></html>
