@@ -19,7 +19,9 @@ input,select,textarea{font-size:16px;min-height:40px;padding:6px 10px;border:1px
 .mute{color:var(--mute)}.small{font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 pre,.scroll{overflow-x:auto}
-</style><style>.bdg{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--brick);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;margin-left:6px;vertical-align:1px}
+</style><style>.csel{display:flex;gap:4px;width:100%;align-items:center}.csel select{flex:1;min-width:0}.csel .btn{flex:none;min-height:36px;width:36px;padding:0;font-size:18px;line-height:1}
+.catrow{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.bdg{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--brick);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;margin-left:6px;vertical-align:1px}
 .bell{position:relative;display:inline-flex;align-items:center;gap:0}.bell .bdg{position:absolute;top:-7px;right:-8px;margin:0}
 .td{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start;border-bottom:1px solid var(--line);padding:10px 0}.td input[type=checkbox]{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:var(--brick)}
 .td .t{font-weight:500}.td.done .t{text-decoration:line-through;color:var(--mute)}.tag.soon{color:var(--amber);border-color:var(--amber)}
@@ -107,7 +109,7 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.
 <div id="focus" class="ov" hidden><div class="mute" id="fo-phase" style="color:inherit;opacity:.7">Đang làm</div><h2 id="fo-name" style="font-size:clamp(24px,5vw,40px);margin:0"></h2><div id="fo-td"></div><div class="clock" id="fo-time">0:00</div>
 <div class="row" style="justify-content:center"><span style="opacity:.7">Pomodoro:</span><button class="btn" data-act="pomo" data-v="0">Tắt</button><button class="btn" data-act="pomo" data-v="25">25/5</button><button class="btn" data-act="pomo" data-v="50">50/10</button></div>
 <p style="opacity:.7;margin:0;max-width:440px">Pomodoro: làm tập trung một phiên (25 hoặc 50 phút) rồi nghỉ ngắn, lặp lại. Có tiếng chuông khi đổi phiên. Chỉ thời gian làm được tính vào KPI.</p><div class="row" style="justify-content:center"><button class="btn" data-act="unfocus">Thoát Focus</button><button class="btn pri" data-act="stop">Dừng & lưu</button></div></div>
-<div id="modal" class="modal" hidden></div>
+<div id="modal" class="modal" hidden></div><div id="catm" class="modal" style="z-index:70" hidden></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -216,7 +218,7 @@ function emptyV(){const z=wiz(),names=['Lịch cố định','Việc phải làm
  const steps=`<div class="steps">${names.map((n,i)=>`<span class="${i+1===z.step?'on':i+1<z.step?'done':''}">${i+1===z.step?'Bước ':''}${i+1}${i+1===z.step?'/4':''}. ${n}</span>`).join('')}</div>`;
  const nav=(back,next)=>`<div class="row" style="justify-content:space-between;margin-top:18px">${back?'<button class="btn" data-act="wzback">← Quay lại</button>':'<span></span>'}${next}</div>`;
  const row=(l,t,i)=>`<tr><td data-l="Tên việc"><input value="${esc(t.name)}" placeholder="${l==='must'?'Ví dụ: Nộp báo cáo, làm web pet niche':'Ví dụ: Học tiếng Anh'}" data-act="wzt" data-l="${l}" data-i="${i}" data-f="name" aria-label="Tên việc"></td>
- <td data-l="Nhóm"><input value="${esc(t.group)}" list="groups" data-act="wzt" data-l="${l}" data-i="${i}" data-f="group" aria-label="Nhóm"></td><td data-l="Giờ / tuần" class="n"><input type="number" min="0" step="any" inputmode="decimal" style="width:84px" value="${+t.kpi||0}" data-act="wzt" data-l="${l}" data-i="${i}" data-f="kpi" aria-label="Giờ mỗi tuần"></td>
+ <td data-l="Nhóm">${catSel(t.group,`data-act="wzt" data-l="${l}" data-i="${i}" data-f="group" aria-label="Nhóm"`)}</td><td data-l="Giờ / tuần" class="n"><input type="number" min="0" step="any" inputmode="decimal" style="width:84px" value="${+t.kpi||0}" data-act="wzt" data-l="${l}" data-i="${i}" data-f="kpi" aria-label="Giờ mỗi tuần"></td>
  ${l==='must'?`<td data-l="Deadline"><input type="date" value="${esc(t.deadline)}" data-act="wzt" data-l="${l}" data-i="${i}" data-f="deadline" aria-label="Deadline"></td>`:''}<td><button class="btn warn" data-act="wzdel" data-l="${l}" data-i="${i}">Xóa</button></td></tr>`;
  const groups=`<datalist id="groups">${['Công việc','Học tập','Sức khỏe','Content','Kinh doanh','Cá nhân'].map(g=>`<option value="${g}">`).join('')}</datalist>`;
  let body='';
@@ -273,7 +275,7 @@ function planV(){const w=S.wk,tot=w.quota.reduce((a,b)=>a+(+b||0),0),mu=w.tasks.
  <div class="row small"><span><b>Must-do ${mu}h</b></span><span style="color:var(--amber)"><b>Should-do ${sh}h</b></span><span class="${free<0?'st-low':'mute'}"><b>${free<0?'Quá tải '+showH(-free)+' — giảm KPI hoặc tăng quỹ giờ':'Còn dư '+showH(free)}</b></span></div></section>
  <h2>Việc trong tuần</h2><div class="panel scroll"><table class="stack"><thead><tr><th>Tên việc</th><th>Loại</th><th>Nhóm</th><th class="n">KPI giờ</th><th class="n">Tối thiểu %</th><th>Deadline</th><th></th></tr></thead><tbody>
  ${w.tasks.map(t=>`<tr><td data-l="Tên việc"><input value="${esc(t.name)}" data-act="tf" data-f="name" data-id="${t.id}" aria-label="Tên việc"></td><td data-l="Loại"><select data-act="tf" data-f="type" data-id="${t.id}" aria-label="Loại"><option value="must"${t.type==='must'?' selected':''}>Must-do</option><option value="should"${t.type==='should'?' selected':''}>Should-do</option></select></td>
- <td data-l="Nhóm"><input value="${esc(t.group)}" list="groups" data-act="tf" data-f="group" data-id="${t.id}" aria-label="Nhóm"></td><td data-l="KPI giờ" class="n"><input type="number" min="0" step="any" style="width:84px" value="${+t.kpi||0}" data-act="tf" data-f="kpi" data-id="${t.id}" aria-label="KPI giờ"></td>
+ <td data-l="Nhóm">${catSel(t.group,`data-act="tf" data-f="group" data-id="${t.id}" aria-label="Nhóm"`)}</td><td data-l="KPI giờ" class="n"><input type="number" min="0" step="any" style="width:84px" value="${+t.kpi||0}" data-act="tf" data-f="kpi" data-id="${t.id}" aria-label="KPI giờ"></td>
  <td data-l="Tối thiểu %" class="n"><input type="number" min="0" max="100" step="5" style="width:76px" value="${t.min??80}" data-act="tf" data-f="min" data-id="${t.id}" aria-label="Tối thiểu"></td><td data-l="Deadline"><input type="date" value="${esc(t.deadline)}" data-act="tf" data-f="deadline" data-id="${t.id}" aria-label="Deadline"></td>
  <td><button class="btn warn" data-act="deltask" data-id="${t.id}" aria-label="Xóa việc">Xóa</button></td></tr>`).join('')}</tbody></table>
  <datalist id="groups">${['Công việc','Học tập','Sức khỏe','Content','Kinh doanh','Cá nhân'].map(g=>`<option value="${g}">`).join('')}</datalist>
@@ -468,7 +470,7 @@ function todoV(){if(!S.todos)return '<div class="panel empty"><p>Đang tải…<
  const I=S.todos.items,cats=[...new Set(I.map(i=>i.cat||''))].sort((a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b)),cf=i=>S.tcat==='all'||(i.cat||'')===S.tcat;
  let L=I.filter(cf);if(S.tview==='done')L=L.filter(i=>i.done).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));else if(S.tview==='soon')L=L.filter(i=>!i.done&&i.due&&dLeft(i.due)<=7).sort((a,b)=>a.due.localeCompare(b.due));else L=L.filter(i=>!i.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.ts||0)-(b.ts||0));
  const al=alerts(),od=al.filter(i=>dLeft(i.due)<0).length;
- const form=`<section class="panel"><div class="row"><input id="td-text" placeholder="Việc cần làm, vd: Học xong bài 5 tiếng Anh" style="flex:2 1 260px" aria-label="Tên việc" autocomplete="off"><input id="td-cat" list="tdcats" value="${esc(S.tdLastCat??(S.tcat!=='all'?S.tcat:''))}" placeholder="Loại (không bắt buộc), vd Học tập" style="flex:1 1 180px" aria-label="Loại" autocomplete="off">${catList()}
+ const form=`<section class="panel"><div class="row"><input id="td-text" placeholder="Việc cần làm, vd: Học xong bài 5 tiếng Anh" style="flex:2 1 260px" aria-label="Tên việc" autocomplete="off"><span style="flex:1 1 220px;display:flex">${catSel(S.tdLastCat??(S.tcat!=='all'?S.tcat:''),'aria-label="Loại"','td-cat')}</span>
  <label class="small mute row" style="gap:6px;flex-wrap:nowrap">Bắt đầu<input id="td-start" type="date" style="width:auto" aria-label="Ngày bắt đầu"></label><label class="small mute row" style="gap:6px;flex-wrap:nowrap">Hạn<input id="td-due" type="date" style="width:auto" aria-label="Hạn"></label><button class="btn pri" data-act="tdadd">Thêm việc</button></div>
  <p class="small mute" style="margin:8px 0 0">Đặt <b>Loại</b> trùng tên nhóm hoặc tên việc bên mục Thời gian (vd “Học tập”) thì khi bấm Bắt đầu việc đó, danh sách này sẽ hiện ra để làm luôn.</p></section>`;
  const sum=`<div class="row" style="margin:14px 0 4px;gap:8px">${od?`<span class="tag late">${od} việc quá hạn</span>`:''}${al.length-od?`<span class="tag soon">${al.length-od} việc đến hạn trong 7 ngày</span>`:''}<span class="small mute">${openTodos().length} việc chưa xong</span></div>`;
@@ -484,6 +486,18 @@ function checkNotify(){updBadges();if(typeof Notification==='undefined'||Notific
   try{if(localStorage.getItem(k))continue;localStorage.setItem(k,'1')}catch{}
   try{new Notification(n<0?`Quá hạn ${-n} ngày: ${i.text}`:n===0?`Hạn hôm nay: ${i.text}`:`Còn ${n} ngày: ${i.text}`,{body:(i.cat?i.cat+' · ':'')+'Hạn '+dm(i.due),tag:i.id})}catch{}}}
 setInterval(checkNotify,3600000);
+// ---------- loại / nhóm dùng chung ----------
+const CAT0=['Công việc','Học tập','Sức khỏe','Content','Kinh doanh','Cá nhân','Thuế & giấy tờ'];
+function getCats(){if(!Array.isArray(S.meta.cats)){const set=new Set(CAT0);(S.wk?S.wk.tasks:[]).forEach(t=>t.group&&set.add(t.group));(S.todos?S.todos.items:[]).forEach(i=>i.cat&&set.add(i.cat));S.meta.cats=[...set]}return S.meta.cats}
+let csN=0;
+function catSel(val,attrs,id){val=val||'';const L=getCats(),sid=id||('cs'+(++csN)),o=v=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(v)}</option>`;
+ return `<span class="csel"><select id="${sid}" data-prev="${esc(val)}" ${attrs||''}><option value=""${val?'':' selected'}>— Chưa chọn loại —</option>${L.map(o).join('')}${val&&!L.includes(val)?o(val):''}<option value="__new">＋ Thêm loại mới…</option></select><button type="button" class="btn sm" data-act="catmgr" data-tgt="${sid}" aria-label="Thêm hoặc xóa loại" title="Thêm / xóa loại">＋</button></span>`}
+function catModal(tgt,keep){S.catTgt=tgt||null;const L=getCats(),m=$('#catm');
+ m.innerHTML=`<div role="dialog" aria-modal="true"><h2 style="margin-top:0">Loại / nhóm</h2><p class="small mute" style="margin-top:0">Dùng chung cho mục Thời gian, Việc cần làm và mọi thiết bị.</p>
+ <div class="row" style="flex-wrap:nowrap"><input id="cat-new" placeholder="Tên loại mới, vd Tiếng Anh" autocomplete="off"><button class="btn pri" data-act="catnew">Thêm</button></div>
+ <div style="margin-top:12px;max-height:300px;overflow:auto">${L.map(c=>`<div class="catrow"><span>${esc(c)}</span><button class="btn sm warn" data-act="catdel" data-v="${esc(c)}" aria-label="Xóa loại ${esc(c)}">Xóa</button></div>`).join('')||'<p class="mute">Chưa có loại nào.</p>'}</div>
+ <p class="small mute">Xóa loại chỉ bỏ khỏi danh sách chọn; việc đang gắn loại đó vẫn giữ nguyên.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="catclose">Đóng</button></div></div>`;
+ m.hidden=false;setTimeout(()=>$('#cat-new')?.focus(),20)}
 async function loadAll(){let arr=[];if(S.mode!=='db'){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(LS+'w-')){const v=lsGet(k.slice(LS.length));if(v)arr.push(v)}}}catch{}}
  else{try{const sn=await col.get();arr=sn.docs.filter(d=>d.id.startsWith('w-')).map(d=>clone(d.data()))}catch{}}
  S.all=arr;if(S.view==='stats')render()}
@@ -524,10 +538,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  if(a==='gotodo'){S.sec='todo';S.tview='open';S.tcat=b.dataset.v||'all';render();window.scrollTo(0,0);return}
  if(a==='bell'){bellModal();return}
  if(a==='ntperm'){try{const r=await Notification.requestPermission();toast(r==='granted'?'Đã bật thông báo trên trình duyệt này':'Trình duyệt chưa cho phép thông báo');if(r==='granted')checkNotify();closeModal()}catch{toast('Trình duyệt không hỗ trợ thông báo')}return}
- if(a==='tdedit'){const it=S.todos.items.find(x=>x.id===b.dataset.id);if(!it)return;modal(`<h2 style="margin-top:0">Sửa việc</h2><label class="small mute">Tên việc<input id="te-text" value="${esc(it.text)}"></label><label class="small mute" style="display:block;margin-top:10px">Loại (không bắt buộc)<input id="te-cat" list="tdcats" value="${esc(it.cat||'')}">${catList()}</label><div class="row" style="margin-top:10px;flex-wrap:nowrap"><label class="small mute" style="flex:1">Ngày bắt đầu<input id="te-start" type="date" value="${esc(it.start||'')}"></label><label class="small mute" style="flex:1">Hạn<input id="te-due" type="date" value="${esc(it.due||'')}"></label></div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="closem">Hủy</button><button class="btn pri" data-act="tdsave" data-id="${it.id}">Lưu</button></div>`);return}
+ if(a==='tdedit'){const it=S.todos.items.find(x=>x.id===b.dataset.id);if(!it)return;modal(`<h2 style="margin-top:0">Sửa việc</h2><label class="small mute">Tên việc<input id="te-text" value="${esc(it.text)}"></label><label class="small mute" style="display:block;margin-top:10px">Loại (không bắt buộc)${catSel(it.cat||'','aria-label="Loại"','te-cat')}</label><div class="row" style="margin-top:10px;flex-wrap:nowrap"><label class="small mute" style="flex:1">Ngày bắt đầu<input id="te-start" type="date" value="${esc(it.start||'')}"></label><label class="small mute" style="flex:1">Hạn<input id="te-due" type="date" value="${esc(it.due||'')}"></label></div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" data-act="closem">Hủy</button><button class="btn pri" data-act="tdsave" data-id="${it.id}">Lưu</button></div>`);return}
  if(a==='tdsave'){const it=S.todos.items.find(x=>x.id===b.dataset.id);if(!it)return;const v=$('#te-text').value.trim();if(v)it.text=v;it.cat=$('#te-cat').value.trim();it.start=$('#te-start').value||'';it.due=$('#te-due').value||'';saveTodos();closeModal();render();return}
  if(a==='tddel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Xóa?';return}S.todos.items=S.todos.items.filter(x=>x.id!==b.dataset.id);saveTodos();render();return}
  if(a==='xlsx'){await exportYearXlsx();return}
+ if(a==='catmgr'){catModal(b.dataset.tgt);return}
+ if(a==='catnew'){const inp=$('#cat-new'),v=(inp.value||'').trim();if(!v){inp.focus();return}const L=getCats();if(!L.some(c=>nrm(c)===nrm(v))){L.push(v);saveMeta()}
+  const tg=S.catTgt&&document.getElementById(S.catTgt);$('#catm').hidden=true;
+  if(tg){if(![...tg.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=o.textContent=v;tg.insertBefore(o,tg.querySelector('option[value="__new"]'))}tg.value=v;tg.dispatchEvent(new Event('change',{bubbles:true}))}
+  if(!(tg&&tg.closest('#modal')))render();
+  toast('Đã thêm loại "'+v+'"');return}
+ if(a==='catdel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Xóa?';return}const L=getCats(),k=L.indexOf(b.dataset.v);if(k>=0){L.splice(k,1);saveMeta()}catModal(S.catTgt,true);render();return}
+ if(a==='catclose'){$('#catm').hidden=true;return}
  if(a==='sec'){S.sec=b.dataset.v;try{localStorage.setItem('wh:sec',S.sec)}catch{}if(S.sec==='money'&&S.mode&&!S.moOpen){openMonth(S.month);return}render();window.scrollTo(0,0);return}
  if(a==='tab'){if(S.sec==='todo'){S.tview=b.dataset.v;render();return}if(S.sec==='money'){S.mview=b.dataset.v;if(S.mview==='year')S.yd=null;if(S.mview!=='ch')S.chan=null;render();return}S.view=b.dataset.v;if(S.view==='stats')S.all=null;render();return}
  if(S.sec==='money'&&S.mview==='year'&&(a==='prev'||a==='next')){S.yd=null;openMonth(addM(S.month,a==='prev'?-12:12));return}
@@ -598,6 +620,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  if(a==='importjson'){try{const o=JSON.parse($('#jsonbox').value);const nw=o.week||o;if(!Array.isArray(nw.tasks)||!Array.isArray(nw.logs))throw 0;nw.start=S.week;nw.quota=Array.isArray(nw.quota)&&nw.quota.length===7?nw.quota:[8,8,8,8,8,8,8];nw.dist=nw.dist||[];nw.review=nw.review||{good:'',bad:'',next:''};S.wk=nw;saveW();toast('Đã khôi phục dữ liệu')}catch{toast('JSON không hợp lệ')}return}
 });
 document.addEventListener('change',e=>{const el=e.target,a=el.dataset.act,w=S.wk;
+ if(el.tagName==='SELECT'&&el.value==='__new'){el.value=el.dataset.prev||'';catModal(el.id);return}
+ if(el.tagName==='SELECT'&&el.closest('.csel'))el.dataset.prev=el.value;
+ if(el.id==='td-cat'){S.tdLastCat=el.value;return}
  if(el.id==='mf-cat'){$('#mf-scope').value=BIZ.has(el.value)?'kd':'cn';return}
  if(el.id==='mf-amt'){const p=parseMoney(el.value,$('#mf-cur').value);if(p.cur==='USD')$('#mf-cur').value='USD';return}
  if(!a)return;
@@ -615,8 +640,8 @@ document.addEventListener('change',e=>{const el=e.target,a=el.dataset.act,w=S.wk
  if(a==='cell'){const id=el.dataset.id,d=el.dataset.d,m=Math.round(Math.max(0,+el.value||0)*60);w.logs=w.logs.filter(l=>!(l.taskId===id&&l.date===d));if(m>0)w.logs.push({id:nid(),taskId:id,date:d,start:'',end:'',min:m,src:'tay',note:'Sửa ở lưới'});saveW();return}
  if(a==='rv'){w.review[el.dataset.k]=el.value;save(wkKey(S.week),w);return}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='td-text'){e.preventDefault();$('[data-act=tdadd]')?.click();return}if(e.key==='Enter'&&(e.target.id==='mf-amt'||e.target.id==='mf-note')){e.preventDefault();$('[data-act=madd]')?.click();return}if(e.key==='Escape'){closeModal();$('#focus').hidden=true}});
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='cat-new'){e.preventDefault();$('[data-act=catnew]')?.click();return}if(e.key==='Enter'&&e.target.id==='td-text'){e.preventDefault();$('[data-act=tdadd]')?.click();return}if(e.key==='Enter'&&(e.target.id==='mf-amt'||e.target.id==='mf-note')){e.preventDefault();$('[data-act=madd]')?.click();return}if(e.key==='Escape'){closeModal();$('#focus').hidden=true}});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});$('#catm').addEventListener('click',e=>{if(e.target.id==='catm')$('#catm').hidden=true});
 render();
 }
 </script></body></html>
