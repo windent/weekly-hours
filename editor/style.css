@@ -7,7 +7,7 @@ main{max-width:760px;margin:0 auto;padding:12px}
 .card{background:#1a1a20;border:1px solid #2a2a33;border-radius:14px;padding:14px;margin-bottom:14px}
 .num{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#fe2c55;color:#fff;font-size:13px;margin-right:6px}
 label{display:block;margin:8px 0;color:#bbb;font-size:14px}
-input[type=text],input:not([type]),input[type=password],select,textarea{width:100%;padding:9px 10px;margin-top:4px;border-radius:9px;border:1px solid #3a3a45;background:#101014;color:#eee;font-size:15px;font-family:inherit}
+input[type=text],input:not([type]),input[type=password],input[type=url],select,textarea{width:100%;padding:9px 10px;margin-top:4px;border-radius:9px;border:1px solid #3a3a45;background:#101014;color:#eee;font-size:15px;font-family:inherit}
 textarea{resize:vertical}
 input[type=range]{width:100%}
 label.check{display:flex;gap:8px;align-items:center}
@@ -57,3 +57,4 @@ a.back{color:#aaa;text-decoration:none;font-size:13px;white-space:nowrap}
 header button{white-space:nowrap}
 @media (max-width:480px){header .hide-sm{display:none}header button{padding:8px 11px}header h1{font-size:17px}}
 input.dur{width:58px;padding:4px 5px;margin-top:2px;border-radius:7px;border:1px solid #3a3a45;background:#101014;color:#eee;font-size:14px}
+.tt-embed{display:block;width:100%;max-width:240px;aspect-ratio:9/16;border:0;border-radius:12px;margin:6px auto 4px;background:#000}

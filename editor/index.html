@@ -46,7 +46,12 @@
 <!-- BƯỚC 1 -->
 <section class="card" id="step1">
   <h2><span class="num">1</span> Video đối thủ → tách lời</h2>
-  <label class="file">Chọn video đối thủ <input id="srcVideo" type="file" accept="video/*,audio/*"></label>
+  <label>Dán link video TikTok đối thủ
+    <input id="srcUrl" type="url" inputmode="url" placeholder="https://www.tiktok.com/@.../video/... hoặc https://vt.tiktok.com/...">
+  </label>
+  <div id="srcEmbed"></div>
+  <p class="hint">Link chỉ dùng cho <b>Tách tự động (ElevenLabs)</b>: ElevenLabs tự lấy video từ TikTok. Nếu link bị lỗi (video riêng tư, bị chặn) thì chọn file như cũ ở dưới.</p>
+  <label class="file">Hoặc chọn file video đối thủ <input id="srcVideo" type="file" accept="video/*,audio/*"></label>
   <video id="srcPreview" class="preview hidden" controls playsinline></video>
   <p id="srcCutInfo" class="hint hidden"></p>
   <div class="tabs" data-group="stt">
@@ -59,7 +64,7 @@
     <div class="row"><button id="btnParseManual">Dùng lời này</button><button id="btnSample" class="ghost">Dùng lời mẫu để thử</button></div>
   </div>
   <div id="sttEleven" class="tab hidden">
-    <p class="hint">Cần ElevenLabs API key trong Cài đặt. Gửi video lên ElevenLabs để lấy lời và mốc thời gian từng câu.</p>
+    <p class="hint">Cần ElevenLabs API key trong Cài đặt. Dùng link TikTok ở trên, hoặc file video nếu đã chọn file (file được ưu tiên). ElevenLabs trả về lời và mốc thời gian từng câu.</p>
     <button id="btnStt">Tách lời</button>
   </div>
   <div id="srcLines"></div>

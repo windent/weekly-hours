@@ -15,7 +15,7 @@ const DEFAULT_SCENE = {
 };
 
 const S = {
-  srcFile: null, srcDur: 0,
+  srcFile: null, srcDur: 0, srcUrl: '',
   transcript: [],          // [{start,end,text}]
   script: [],              // [{section,text,scene}]
   voices: [],              // [{blob,url,dur}] theo câu
@@ -41,14 +41,14 @@ async function blobDuration(blob) {
 function save() {
   cloudSave();
   localStorage.setItem(LS, JSON.stringify({ settings: S.settings, script: S.script, transcript: S.transcript,
-    productName: $('#productName').value, productNote: $('#productNote').value, srcCuts: S.srcCuts, srcDur: S.srcDur }));
+    productName: $('#productName').value, productNote: $('#productNote').value, srcUrl: S.srcUrl, srcCuts: S.srcCuts, srcDur: S.srcFile ? 0 : S.srcDur }));
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(LS) || '{}');
     S.settings = d.settings || {}; S.script = d.script || []; S.transcript = d.transcript || [];
     $('#productName').value = d.productName || ''; $('#productNote').value = d.productNote || '';
-    S.srcCuts = d.srcCuts || []; if (d.srcDur) S.srcDur = d.srcDur;
+    S.srcUrl = d.srcUrl || ''; S.srcDur = d.srcDur || 0; $('#srcUrl').value = S.srcUrl; S.srcCuts = d.srcCuts || [];
   } catch { }
 }
 function applySettings() {
@@ -177,6 +177,22 @@ function renderCutInfo() {
   const n = S.srcCuts.length, info = $('#srcCutInfo'); if (!info) return;
   info.textContent = S.srcDur && (n || S.srcFile) ? `🎞 Video gốc có ${n + 1} cảnh, trung bình ${(S.srcDur / (n + 1)).toFixed(1)}s đổi cảnh một lần${n ? ' (mốc: ' + S.srcCuts.map(c => c.toFixed(1) + 's').join(', ') + ')' : ''}.` : '';
 }
+// link TikTok: ElevenLabs tự tải qua source_url, trình duyệt chỉ hiện khung xem thử
+const tiktokId = u => (String(u).match(/tiktok\.com\/.*?\/(?:video|photo)\/(\d+)/) || String(u).match(/[?&](?:item_id|share_item_id)=(\d+)/) || [])[1];
+function cleanUrl(u) { u = String(u || '').trim(); const m = u.match(/https?:\/\/\S+/); return m ? m[0] : u; }
+function renderEmbed() {
+  const id = tiktokId(S.srcUrl), box = $('#srcEmbed');
+  if (!S.srcUrl) { box.innerHTML = ''; return; }
+  box.innerHTML = id
+    ? `<iframe class="tt-embed" src="https://www.tiktok.com/player/v1/${id}?controls=1&music_info=0&description=0&rel=0" allow="fullscreen" loading="lazy"></iframe>`
+    : `<p class="hint">✅ Đã nhận link. Link rút gọn không xem thử được ở đây, nhưng vẫn tách lời được.</p>`;
+}
+$('#srcUrl').onchange = e => {
+  const u = cleanUrl(e.target.value); e.target.value = u;
+  if (u && !/^https?:\/\//.test(u)) { toast('Link phải bắt đầu bằng https://'); return; }
+  S.srcUrl = u; save(); renderEmbed();
+  if (u) { $('[data-tab="sttEleven"]')?.click(); if (!/tiktok\.com/.test(u)) toast('Không phải link TikTok, ElevenLabs vẫn sẽ thử lấy video'); }
+};
 
 function splitWords(words) {
   // gom từ (ElevenLabs) thành câu: ngắt ở dấu câu, khoảng lặng > 0.6s, hoặc quá dài
@@ -204,7 +220,8 @@ function splitWords(words) {
 
 $('#btnStt').onclick = async () => {
   const key = S.settings.eleven; if (!key) return toast('Chưa có ElevenLabs key (vào ⚙️ Cài đặt)');
-  if (!S.srcFile) return toast('Chọn video đối thủ trước');
+  if (!S.srcFile && !S.srcUrl) return toast('Dán link TikTok hoặc chọn file video đối thủ trước');
+  const viaUrl = !S.srcFile;
   const b = $('#btnStt'); b.disabled = true; b.textContent = 'Đang tách lời...';
   try {
     const fd = new FormData();
@@ -212,10 +229,16 @@ $('#btnStt').onclick = async () => {
     fd.append('language_code', 'vi');
     fd.append('timestamps_granularity', 'word');
     fd.append('tag_audio_events', 'false');
-    fd.append('file', S.srcFile, S.srcFile.name);
+    if (viaUrl) fd.append('source_url', S.srcUrl); else fd.append('file', S.srcFile, S.srcFile.name);
+    if (viaUrl) b.textContent = 'ElevenLabs đang lấy video từ link...';
     const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': key }, body: fd });
-    if (!r.ok) throw new Error(r.status + ' ' + await r.text());
+    if (!r.ok) {
+      const t = await r.text();
+      if (viaUrl && r.status !== 401) throw new Error(r.status + ' ' + t.slice(0, 200) + ' → Không lấy được video từ link (video riêng tư hoặc bị chặn). Hãy tải video về máy rồi chọn file.');
+      throw new Error(r.status + ' ' + t);
+    }
     const j = await r.json();
+    if (viaUrl) { const ws = (j.words || []).filter(w => w.type === 'word'); S.srcDur = j.audio_duration_secs || (ws.length ? ws[ws.length - 1].end + 0.5 : 0); }
     S.transcript = splitWords(j.words || []);
     if (!S.transcript.length && j.text) S.transcript = parseManual(j.text.replace(/([.!?])\s+/g, '$1\n'));
     save(); renderSrc(); toast('Đã tách ' + S.transcript.length + ' câu');
@@ -1095,11 +1118,11 @@ $('#btnReset').onclick = () => {
   urls.forEach(u => { try { URL.revokeObjectURL(u); } catch { } });
   Object.values(thumbVids).forEach(p => p.then(v => v.remove?.()).catch(() => { }));
   Object.keys(thumbVids).forEach(k => delete thumbVids[k]);
-  Object.assign(S, { srcFile: null, srcDur: 0, transcript: [], script: [], voices: [], clips: [], assign: [], clipStart: [], music: null, srcCuts: [], scenes: [], scenesAuto: true, scenesTotal: 0 });
+  Object.assign(S, { srcFile: null, srcDur: 0, srcUrl: '', transcript: [], script: [], voices: [], clips: [], assign: [], clipStart: [], music: null, srcCuts: [], scenes: [], scenesAuto: true, scenesTotal: 0 });
   $('#srcCutInfo').textContent = '';
   const v = $('#srcPreview'); v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hidden');
   ['#srcVideo', '#clipFiles', '#musicFile'].forEach(id => { const el = $(id); if (el) el.value = ''; });
-  ['#manualText', '#productName', '#productNote', '#pasteJson'].forEach(id => { const el = $(id); if (el) el.value = ''; });
+  ['#srcUrl', '#manualText', '#productName', '#productNote', '#pasteJson'].forEach(id => { const el = $(id); if (el) el.value = ''; });
   ['#output', '#renderStatus', '#clipStatus'].forEach(id => { const el = $(id); if (el) el.innerHTML = ''; });
   $('#canvas').classList.add('hidden');
   save(); renderAll();
@@ -1173,7 +1196,7 @@ function initCloud() {
 $('#syncKeys').onchange = e => { S.settings.syncKeys = e.target.checked; save(); };
 
 /* ---------- khởi động ---------- */
-function renderAll() { renderCutInfo(); renderSrc(); renderScript(); renderVoices(); ttsCostHint(); renderShots(); renderClips(); renderAssign(); }
+function renderAll() { renderEmbed(); renderCutInfo(); renderSrc(); renderScript(); renderVoices(); ttsCostHint(); renderShots(); renderClips(); renderAssign(); }
 load(); applySettings();
 renderAll(); updateQualityHint(); initCloud(); refreshCredits();
 window.__S = S; // để kiểm tra
