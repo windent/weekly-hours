@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111">
+<title>Edit video aff</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🎬 Edit video aff</h1>
+  <button id="btnSettings" class="ghost">⚙️ Cài đặt</button>
+</header>
+
+<main>
+<!-- CÀI ĐẶT -->
+<section id="settings" class="card hidden">
+  <h2>Cài đặt (chỉ lưu trên trình duyệt này)</h2>
+  <label>ElevenLabs API key <input id="setEleven" type="password" autocomplete="off" placeholder="chưa có thì để trống"></label>
+  <label>Giọng đọc ElevenLabs (voice ID)
+    <div class="row"><input id="setVoice" placeholder="voice ID"><button id="btnLoadVoices" class="ghost">Tải danh sách giọng</button></div>
+    <select id="voiceList" class="hidden"></select>
+  </label>
+  <label>Model giọng đọc
+    <input id="setTtsModel" list="ttsModels" value="eleven_v3">
+    <datalist id="ttsModels"><option value="eleven_v3"><option value="eleven_v4"><option value="eleven_flash_v2_5"></datalist>
+  </label>
+  <label>Model tách lời <input id="setSttModel" value="scribe_v2"></label>
+  <hr>
+  <label>Claude API key (không bắt buộc) <input id="setClaude" type="password" autocomplete="off" placeholder="để trống thì dùng cách copy prompt dán vào chat"></label>
+  <label>Model Claude <input id="setClaudeModel" value="claude-opus-5-5"></label>
+  <div class="row"><button id="btnSaveSettings">Lưu</button><button id="btnClearKeys" class="ghost danger">Xoá key</button></div>
+  <p class="hint">Key chỉ nằm trong bộ nhớ trình duyệt của bạn, không gửi lên GitHub.</p>
+</section>
+
+<!-- BƯỚC 1 -->
+<section class="card" id="step1">
+  <h2><span class="num">1</span> Video đối thủ → tách lời</h2>
+  <label class="file">Chọn video đối thủ <input id="srcVideo" type="file" accept="video/*,audio/*"></label>
+  <video id="srcPreview" class="preview hidden" controls playsinline></video>
+  <div class="tabs" data-group="stt">
+    <button data-tab="sttManual" class="on">Dán lời thủ công</button>
+    <button data-tab="sttEleven">Tách tự động (ElevenLabs)</button>
+  </div>
+  <div id="sttManual" class="tab">
+    <p class="hint">Mỗi câu 1 dòng. Có thể ghi mốc thời gian đầu dòng, ví dụ <code>0:03 Câu thứ hai</code>. Không ghi thì tool tự chia theo độ dài video.</p>
+    <textarea id="manualText" rows="7" placeholder="Trời ơi mấy bà ơi...&#10;Da cá này giòn rụm luôn..."></textarea>
+    <div class="row"><button id="btnParseManual">Dùng lời này</button><button id="btnSample" class="ghost">Dùng lời mẫu để thử</button></div>
+  </div>
+  <div id="sttEleven" class="tab hidden">
+    <p class="hint">Cần ElevenLabs API key trong Cài đặt. Gửi video lên ElevenLabs để lấy lời và mốc thời gian từng câu.</p>
+    <button id="btnStt">Tách lời</button>
+  </div>
+  <div id="srcLines"></div>
+</section>
+
+<!-- BƯỚC 2 -->
+<section class="card" id="step2">
+  <h2><span class="num">2</span> Lời của bạn</h2>
+  <div class="tabs" data-group="mode">
+    <button data-tab="modeKeep" class="on">Giữ nguyên lời</button>
+    <button data-tab="modeRewrite">Viết lại lời</button>
+  </div>
+  <div id="modeKeep" class="tab">
+    <p class="warn">⚠️ Giữ nguyên lời đối thủ: TikTok có thể coi là nội dung trùng lặp / không nguyên bản, dễ bị giảm đề xuất hoặc không được tính hoa hồng. Nên sửa ít nhất câu mở đầu và câu kêu gọi cho khác đi.</p>
+    <button id="btnKeep">Dùng nguyên lời</button>
+  </div>
+  <div id="modeRewrite" class="tab hidden">
+    <label>Tên sản phẩm của bạn <input id="productName" placeholder="vd: Da cá mắm tỏi"></label>
+    <label>Ghi chú thêm (giá, khuyến mãi, cách xưng hô...) <input id="productNote" placeholder="vd: xưng em, gọi khách là mấy bà, đang giảm 50%"></label>
+    <div class="row"><button id="btnRewriteAI">Viết lại bằng Claude (cần key)</button><button id="btnCopyPrompt" class="ghost">Copy prompt để dán vào chat</button></div>
+    <details><summary>Dán kết quả từ chat vào đây</summary>
+      <textarea id="pasteJson" rows="5" placeholder='[{"section":"mo_dau","text":"...","scene":"..."}]'></textarea>
+      <button id="btnUseJson">Dùng kết quả này</button>
+    </details>
+  </div>
+  <div id="scriptTable"></div>
+  <button id="btnAddLine" class="ghost hidden">+ Thêm câu</button>
+</section>
+
+<!-- BƯỚC 3 -->
+<section class="card" id="step3">
+  <h2><span class="num">3</span> Giọng đọc</h2>
+  <div class="tabs" data-group="voice">
+    <button data-tab="voiceRec" class="on">Tự thu âm từng câu</button>
+    <button data-tab="voiceEleven">ElevenLabs đọc</button>
+    <button data-tab="voiceNone">Không lời (chỉ chữ + nhạc)</button>
+  </div>
+  <div id="voiceRec" class="tab"><p class="hint">Bấm 🎙 ở từng câu bên dưới để thu, bấm lại để dừng.</p></div>
+  <div id="voiceEleven" class="tab hidden"><button id="btnTtsAll">Đọc tất cả câu</button></div>
+  <div id="voiceNone" class="tab hidden"><p class="hint">Mỗi câu kéo dài theo độ dài chữ (khoảng 14 ký tự/giây), chữ hiện trên video.</p></div>
+  <div id="voiceTable"></div>
+</section>
+
+<!-- BƯỚC 4 -->
+<section class="card" id="step4">
+  <h2><span class="num">4</span> Clip bạn quay</h2>
+  <details open><summary>Danh sách cảnh cần quay (theo thứ tự)</summary>
+    <ol id="shotList"></ol>
+    <button id="btnCopyShots" class="ghost">Copy danh sách</button>
+  </details>
+  <label class="file">Chọn các clip đã quay (chọn nhiều) <input id="clipFiles" type="file" accept="video/*" multiple></label>
+  <div id="clipGrid" class="grid"></div>
+  <div class="row">
+    <button id="btnAssignOrder">Xếp theo thứ tự quay</button>
+    <button id="btnAssignAI" class="ghost">AI xem clip rồi tự xếp (cần Claude key)</button>
+  </div>
+  <div id="assignTable"></div>
+</section>
+
+<!-- BƯỚC 5 -->
+<section class="card" id="step5">
+  <h2><span class="num">5</span> Nhạc nền & xuất video</h2>
+  <label class="file">Nhạc nền (không bắt buộc) <input id="musicFile" type="file" accept="audio/*"></label>
+  <label>Âm lượng nhạc <input id="musicVol" type="range" min="0" max="1" step="0.05" value="0.15"></label>
+  <label class="check"><input id="keepClipAudio" type="checkbox"> Giữ tiếng gốc của clip (khi lúc quay bạn có nói)</label>
+  <label>Âm lượng tiếng clip <input id="clipVol" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+  <label class="check"><input id="showSubs" type="checkbox" checked> Hiện chữ phụ đề trên video</label>
+  <label>Độ phân giải
+    <select id="resolution"><option value="720">720×1280 (nhẹ, hợp iPhone)</option><option value="1080">1080×1920</option></select>
+  </label>
+  <button id="btnRender" class="big">Xuất video</button>
+  <p class="hint">Xuất video chạy theo thời gian thực (video 30 giây mất khoảng 30 giây). Giữ màn hình mở, đừng chuyển tab.</p>
+  <div id="renderStatus"></div>
+  <canvas id="canvas" class="preview hidden"></canvas>
+  <div id="output"></div>
+</section>
+</main>
+
+<div id="toast" class="hidden"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
