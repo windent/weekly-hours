@@ -86,8 +86,8 @@
     </details>
   </div>
   <div id="aiFxBox" class="hidden">
-    <button id="btnAiFx">✨ Claude thêm hiệu ứng đọc + viết cảnh cần có</button>
-    <p class="hint">Claude xem khung hình video gốc (nếu đã chọn file ở bước 1) rồi chèn hiệu ứng đọc và viết "cảnh cần có" cho từng câu, giữ nguyên chữ. <span id="aiFxHint">Ước tính khoảng 1.000–3.000đ mỗi video.</span></p>
+    <button id="btnAiFx" class="ghost">✨ Claude thêm hiệu ứng đọc + viết cảnh cần có (tốn phí)</button>
+    <p class="hint">Claude xem khung hình video gốc (nếu đã chọn file ở bước 1) rồi chèn hiệu ứng đọc và viết "cảnh cần có" cho từng câu, giữ nguyên chữ. <span id="aiFxHint">Mỗi lần khoảng 1.500–2.500đ với Opus, chỉ chạy khi bạn bấm.</span></p>
   </div>
   <div id="scriptTable"></div>
   <button id="btnAddLine" class="ghost hidden">+ Thêm câu</button>
@@ -148,12 +148,15 @@
   <label class="file">Chọn các clip đã quay (chọn nhiều) <input id="clipFiles" type="file" accept="video/*" multiple></label>
   <p id="clipStatus" class="hint"></p>
   <div id="clipGrid" class="grid"></div>
+  <p id="quickInfo" class="hint"></p>
+  <button id="btnQuick" class="big">⚡ Ghép nhanh theo thứ tự & xem trước</button>
+  <details id="advAssign"><summary>Chỉnh chi tiết (không bắt buộc)</summary>
   <div class="row">
-    <button id="btnAssignOrder">Xếp theo thứ tự quay</button>
-    <button id="btnAssignAI" class="ghost">AI xem clip rồi tự xếp (cần Claude key)</button>
+    <button id="btnAssignOrder">Xếp lại theo thứ tự quay</button>
+    <button id="btnAssignAI" class="ghost hidden">AI xem clip rồi tự xếp (tốn phí Claude)</button>
   </div>
   <label>Cách ghép clip
-    <select id="cutMode"><option value="scene">Đổi cảnh theo nhịp (như video mẫu, đổi cả giữa câu)</option><option value="line">Mỗi câu một cảnh</option></select></label>
+    <select id="cutMode"><option value="scene">Nối clip theo thứ tự, đổi cảnh theo nhịp (như video mẫu)</option><option value="line">Mỗi câu một cảnh</option></select></label>
   <div id="sceneOpts" class="row">
     <label style="flex:1">Độ dài mỗi cảnh
       <select id="sceneLen"><option value="0">Theo nhịp video gốc (nếu đã chọn file ở bước 1)</option><option value="2">~2 giây</option><option value="3">~3 giây</option><option value="4">~4 giây</option><option value="5">~5 giây</option></select></label>
@@ -162,6 +165,7 @@
   <label>Clip ngắn hơn câu/cảnh thì
     <select id="shortMode"><option value="loop">Lặp lại từ đầu clip</option><option value="slow">Làm chậm clip cho vừa (chậm nhất 0.5x)</option></select></label>
   <div id="assignTable"></div>
+  </details>
 </section>
 
 <!-- BƯỚC 5 -->

@@ -119,7 +119,7 @@ $('#btnSettings').onclick = () => $('#settings').classList.toggle('hidden');
 $('#btnSaveSettings').onclick = () => {
   S.settings = { ...S.settings, eleven: $('#setEleven').value.trim(), voice: $('#setVoice').value.trim(), ttsModel: $('#setTtsModel').value.trim(),
     sttModel: $('#setSttModel').value.trim(), claude: $('#setClaude').value.trim(), claudeModel: $('#setClaudeModel').value.trim() };
-  save(); toast('Đã lưu cài đặt'); $('#settings').classList.add('hidden'); refreshCredits();
+  save(); toast('Đã lưu cài đặt'); $('#settings').classList.add('hidden'); refreshCredits(); renderScript(); renderAssign();
 };
 $('#btnClearKeys').onclick = () => { $('#setEleven').value = ''; $('#setClaude').value = ''; $('#btnSaveSettings').click(); };
 $('#btnLoadVoices').onclick = async () => {
@@ -397,7 +397,7 @@ $('#btnAiFx').onclick = async () => {
   b.disabled = false; b.textContent = label;
 };
 function renderScript() {
-  $('#btnAddLine').classList.toggle('hidden', !S.script.length); $('#aiFxBox').classList.toggle('hidden', !S.script.length);
+  $('#btnAddLine').classList.toggle('hidden', !S.script.length); $('#aiFxBox').classList.toggle('hidden', !S.script.length || !S.settings.claude);  // chỉ hiện khi có Claude key
   $('#scriptTable').innerHTML = S.script.map((l, i) => `<div class="line" data-i="${i}">
     <div class="meta">Câu ${i + 1}
       <select data-k="section">${Object.entries(SECTIONS).map(([k, v]) => `<option value="${k}" ${k === l.section ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -680,7 +680,7 @@ function setUnitStart(i, t) { if (sceneMode()) S.scenes[i].start = t; else S.cli
 function assignByOrder(onlyEmpty) {
   const m = S.clips.length; if (!m) return;
   // đủ clip: mỗi đoạn 1 clip; thiếu clip: chia đều các đoạn liên tiếp cho từng clip
-  const n = S.script.length; S.assign = S.script.map((_, i) => m >= n ? i : Math.floor(i * m / n));
+  const n = S.script.length; S.assign = S.script.map((_, i) => onlyEmpty && S.assign[i] != null && S.assign[i] < m ? S.assign[i] : m >= n ? i : Math.floor(i * m / n));
   const ns = S.scenes.length; S.scenes.forEach((sc, j) => { if (onlyEmpty && sc.clip != null) return; sc.clip = j % m; sc.start = null; });   // thiếu clip thì xoay vòng để cảnh nào cũng đổi hình
 }
 $('#btnAssignOrder').onclick = () => { if (!S.clips.length) return toast('Chọn clip trước'); ensureScenes(); assignByOrder(); S.clipStart = []; renderAssign(); };
@@ -714,9 +714,12 @@ Chỉ trả về JSON là mảng số thứ tự clip (bắt đầu từ 1), dà
 };
 function renderAssign() {
   const box = $('#assignTable'); $('#sceneOpts').classList.toggle('hidden', !sceneMode());
-  if (!S.clips.length || !S.script.length) { box.innerHTML = ''; return; }
+  $('#btnAssignAI').classList.toggle('hidden', !S.settings.claude);
+  const qi = $('#quickInfo');
+  if (!S.clips.length || !S.script.length) { box.innerHTML = ''; qi.textContent = !S.script.length ? 'Làm bước 2 (lời) trước, rồi chọn clip.' : 'Chọn các clip đã quay theo đúng thứ tự, tool tự nối cho đủ độ dài lời.'; return; }
   ensureScenes();
-  const { segs, lines } = buildTimeline(), sm = sceneMode();
+  const { segs, lines, total } = buildTimeline(), sm = sceneMode();
+  qi.textContent = `✅ Đã nối ${S.clips.length} clip theo thứ tự quay thành ${segs.length} ${sm ? 'cảnh' : 'câu'}, video dài ${total.toFixed(1)}s${sm ? `, đổi cảnh mỗi ~${(total / segs.length).toFixed(1)}s` : ''}.${sm && S.clips.length < segs.length ? ' Ít clip hơn số cảnh nên clip được dùng xoay vòng (lấy đoạn tiếp theo, không lặp lại hình).' : ''}`;
   box.innerHTML = `<p class="hint">${sm ? `Video được chia thành ${segs.length} cảnh, đổi cảnh theo nhịp riêng (có thể đổi giữa câu). Sửa số giây để cảnh dài/ngắn hơn, ✂ để tách đôi một cảnh.` : 'Câu ngắn hơn clip: tool chỉ lấy một đoạn đúng bằng độ dài câu.'} Kéo thanh "Lấy từ giây" để chọn đoạn đẹp nhất.</p>
   <table><tr><th>${sm ? 'Cảnh' : 'Câu'}</th><th>Clip & đoạn dùng</th><th></th></tr>${segs.map((sg, i) => {
     const c = S.clips[sg.clip], d = sg.dur, max = Math.max(0, c.dur - 0.1);
@@ -983,6 +986,13 @@ async function runTimeline(record) {
 $('#btnPreview').onclick = () => runTimeline(false);
 $('#btnRender').onclick = () => runTimeline(true);
 $('#btnStopPreview').onclick = () => playing && playing.stop();
+// chế độ nhanh: nối clip theo thứ tự rồi xem trước luôn (1 nút)
+$('#btnQuick').onclick = () => {
+  if (!S.script.length) return toast('Chưa có lời (bước 2)');
+  if (!S.clips.length) return toast('Chọn clip đã quay trước');
+  ensureScenes(); assignByOrder(true);
+  renderAssign(); $('#step5').scrollIntoView({ behavior: 'smooth' }); runTimeline(false);
+};
 
 /* ---------- làm lại từ đầu (giữ cài đặt, key) ---------- */
 $('#btnReset').onclick = () => {
