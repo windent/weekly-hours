@@ -89,7 +89,31 @@
     <button data-tab="voiceNone">Không lời (chỉ chữ + nhạc)</button>
   </div>
   <div id="voiceRec" class="tab"><p class="hint">Bấm 🎙 ở từng câu bên dưới để thu, bấm lại để dừng.</p></div>
-  <div id="voiceEleven" class="tab hidden"><button id="btnTtsAll">Đọc tất cả câu</button></div>
+  <div id="voiceEleven" class="tab hidden">
+    <details open><summary>Giọng đang dùng: <b id="curVoice">chưa chọn</b></summary>
+      <div class="row"><button id="btnMyVoices" class="ghost">Giọng của tôi</button></div>
+      <p class="hint">Tìm giọng tiếng Việt trong thư viện ElevenLabs. Muốn giọng trầm: chọn Nam và gõ <code>deep</code> (trầm) hoặc <code>calm</code> (điềm đạm), nghe thử rồi bấm "Dùng giọng này".</p>
+      <div class="row">
+        <select id="vfGender" style="width:auto"><option value="">Nam + nữ</option><option value="male">Nam</option><option value="female">Nữ</option></select>
+        <input id="vfSearch" placeholder="từ khoá, vd: deep, young, sales">
+        <button id="btnFindVoices">Tìm giọng tiếng Việt</button>
+      </div>
+      <div id="voiceResults"></div>
+    </details>
+    <details><summary>Chỉnh giọng đọc</summary>
+      <label>Model
+        <select id="vsModel"><option value="eleven_v3">Eleven v3 (có hiệu ứng [..])</option><option value="eleven_v4">Eleven v4 (có hiệu ứng [..])</option><option value="eleven_flash_v2_5">Flash v2.5 (nhanh, rẻ, không hiệu ứng)</option></select></label>
+      <p id="fxHint" class="hint hidden">Model này không hiểu hiệu ứng [..], tool sẽ tự bỏ các tag khi đọc.</p>
+      <label>Cảm xúc
+        <select id="vsStability"><option value="0">Sáng tạo: nhiều cảm xúc, hợp hiệu ứng</option><option value="0.5">Tự nhiên</option><option value="1">Ổn định: đều giọng, ít cảm xúc</option></select></label>
+      <label>Tốc độ đọc <span id="vsSpeedVal"></span><input id="vsSpeed" type="range" min="0.7" max="1.2" step="0.05" value="1"></label>
+      <label>Phong cách (đẩy chất giọng gốc) <span id="vsStyleVal"></span><input id="vsStyle" type="range" min="0" max="1" step="0.05" value="0"></label>
+      <label>Giống giọng gốc <span id="vsSimilarityVal"></span><input id="vsSimilarity" type="range" min="0" max="1" step="0.05" value="0.75"></label>
+      <label class="check"><input id="vsBoost" type="checkbox" checked> Tăng độ rõ giọng (speaker boost)</label>
+    </details>
+    <p class="hint">Hiệu ứng đọc: ở bước 2, dùng ô 🎭 dưới mỗi câu để chèn [excited], [laughs], [whispers]... vào đúng chỗ.</p>
+    <button id="btnTtsAll">Đọc tất cả câu</button>
+  </div>
   <div id="voiceNone" class="tab hidden"><p class="hint">Mỗi câu kéo dài theo độ dài chữ (khoảng 14 ký tự/giây), chữ hiện trên video.</p></div>
   <div id="voiceTable"></div>
 </section>
