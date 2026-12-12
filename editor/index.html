@@ -153,8 +153,12 @@
   <label>Độ phân giải
     <select id="resolution"><option value="720">720×1280 (nhẹ, hợp iPhone)</option><option value="1080">1080×1920</option></select>
   </label>
+  <div class="row">
+    <button id="btnPreview" class="ghost" style="flex:1;padding:14px;font-size:16px">▶️ Xem trước</button>
+    <button id="btnStopPreview" class="ghost danger hidden" style="padding:14px">⏹ Dừng</button>
+  </div>
   <button id="btnRender" class="big">Xuất video</button>
-  <p class="hint">Xuất video chạy theo thời gian thực (video 30 giây mất khoảng 30 giây). Giữ màn hình mở, đừng chuyển tab.</p>
+  <p class="hint">Xem trước phát ngay có tiếng, không cần chờ xuất. Xuất video chạy theo thời gian thực (video 30 giây mất khoảng 30 giây). Giữ màn hình mở, đừng chuyển tab.</p>
   <div id="renderStatus"></div>
   <canvas id="canvas" class="preview hidden"></canvas>
   <div id="output"></div>

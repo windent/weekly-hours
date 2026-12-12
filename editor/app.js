@@ -590,14 +590,19 @@ function drawSub(ctx, text, W, H) {
   });
 }
 
-$('#btnRender').onclick = async () => {
+let playing = null; // { stop() } khi đang xem trước / xuất
+async function runTimeline(record) {
+  if (playing) return;
   if (!S.script.length) return toast('Chưa có lời (bước 2)');
   if (!S.clips.length) return toast('Chưa có clip (bước 4)');
   if (S.voiceMode !== 'voiceNone' && S.script.some((_, i) => !S.voices[i])) {
     if (!confirm('Có câu chưa có giọng đọc. Những câu đó sẽ im lặng theo thời gian ước tính. Tiếp tục?')) return;
   }
-  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return toast('Trình duyệt này không hỗ trợ xuất video. Dùng Safari (iOS 15+) hoặc Chrome.', 6000);
-  const btn = $('#btnRender'); btn.disabled = true;
+  if (record && (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream)) return toast('Trình duyệt này không hỗ trợ xuất video. Dùng Safari (iOS 15+) hoặc Chrome.', 6000);
+  const btns = [$('#btnRender'), $('#btnPreview')]; btns.forEach(b => b.disabled = true);
+  let stopped = false; const music = [];
+  playing = { stop() { stopped = true; } }; $('#btnStopPreview').classList.remove('hidden');
+  if (record) $('#output').innerHTML = '';
   const status = $('#renderStatus'); const setStatus = h => status.innerHTML = h;
   const ac = audioCtx(); await ac.resume();
   const keepClip = $('#keepClipAudio').checked;
@@ -617,28 +622,32 @@ $('#btnRender').onclick = async () => {
     const { segs, total } = buildTimeline();
 
     // âm thanh
-    const dest = ac.createMediaStreamDestination();
+    // xem trước: phát ra loa; xuất: thu vào luồng ghi hình
+    const dest = record ? ac.createMediaStreamDestination() : ac.destination;
     voiceEls.forEach((a, i) => { if (!a) return; a.pause(); a.currentTime = 0; ac.createMediaElementSource(a).connect(dest); });
     let musicBuf = null; if (S.music) musicBuf = await ac.decodeAudioData(await S.music.arrayBuffer());
     const clipGain = ac.createGain(); clipGain.gain.value = keepClip ? +$('#clipVol').value : 0; clipGain.connect(dest);
     if (keepClip) vids.forEach(v => { try { ac.createMediaElementSource(v).connect(clipGain); } catch { } });
 
-    const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
-    const mime = pickMime(); const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: res >= 1080 ? 8e6 : 4e6 } : {});
-    const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    const done = new Promise(r => rec.onstop = r);
+    let rec = null, mime = '', chunks = [], done = null;
+    if (record) {
+      const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      mime = pickMime(); rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: res >= 1080 ? 8e6 : 4e6 } : {});
+      rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+      done = new Promise(r => rec.onstop = r);
+    }
 
     await seek(vids[segs[0].clip], segs[0].clipStart); drawCover(ctx, vids[segs[0].clip], W, H);
-    rec.start(500);
+    if (rec) rec.start(500);
     const t0 = ac.currentTime + 0.15;
-    if (musicBuf) { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = musicBuf; n.loop = true; g.gain.value = +$('#musicVol').value; n.connect(g).connect(dest); n.start(t0); n.stop(t0 + total + 0.3); }
+    if (musicBuf) { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = musicBuf; n.loop = true; g.gain.value = +$('#musicVol').value; n.connect(g).connect(dest); n.start(t0); n.stop(t0 + total + 0.3); music.push(n); }
 
     let cur = -1, active = null;
     const subs = $('#showSubs').checked;
     await new Promise(resolve => {
       const tick = async () => {
         const t = ac.currentTime - t0;
-        if (t >= total) return resolve();
+        if (t >= total || stopped) return resolve();
         const k = Math.max(0, segs.findIndex(s => t < s.start + s.dur));
         if (k !== cur) {
           cur = k; const s = segs[k], v = vids[s.clip];
@@ -649,7 +658,7 @@ $('#btnRender').onclick = async () => {
           v.playbackRate = s.vrate;
           // chuẩn bị trước clip của câu tiếp theo
           const nx = segs[k + 1]; if (nx && nx.clip !== s.clip) vids[nx.clip].currentTime = nx.clipStart;
-          setStatus(`Đang xuất... câu ${k + 1}/${segs.length} <progress value="${t}" max="${total}"></progress>`);
+          setStatus(`${record ? 'Đang xuất' : 'Đang xem trước'}... câu ${k + 1}/${segs.length} <progress value="${t}" max="${total}"></progress>`);
         }
         if (active && active.readyState >= 2) drawCover(ctx, active, W, H);
         if (subs) drawSub(ctx, segs[cur].text, W, H);
@@ -657,8 +666,9 @@ $('#btnRender').onclick = async () => {
       };
       requestAnimationFrame(tick);
     });
-    await new Promise(r => setTimeout(r, 300));
-    rec.stop(); await done; vids.forEach(v => v.pause()); voiceEls.forEach(a => a && a.pause());
+    if (rec) { await new Promise(r => setTimeout(r, 300)); rec.stop(); await done; }
+    vids.forEach(v => v.pause()); voiceEls.forEach(a => a && a.pause()); music.forEach(n => { try { n.stop(); } catch { } });
+    if (!record || stopped) { setStatus(stopped ? 'Đã dừng.' : '✅ Xem trước xong. Ưng rồi thì bấm Xuất video.'); return; }
     const type = (rec.mimeType || mime || 'video/webm').split(';')[0];
     const blob = new Blob(chunks, { type }); const url = URL.createObjectURL(blob);
     const ext = type.includes('mp4') ? 'mp4' : 'webm';
@@ -668,8 +678,12 @@ $('#btnRender').onclick = async () => {
       <p class="hint">Trên iPhone: mở video → nút Chia sẻ → Lưu video.</p>`;
     setStatus('✅ Xong, ' + total.toFixed(1) + ' giây'); cv.classList.add('hidden');
   } catch (e) { setStatus('❌ Lỗi: ' + esc(e.message)); console.error(e); }
-  btn.disabled = false;
-};
+  finally { playing = null; btns.forEach(b => b.disabled = false); $('#btnStopPreview').classList.add('hidden'); }
+}
+$('#btnPreview').onclick = () => runTimeline(false);
+$('#btnRender').onclick = () => runTimeline(true);
+$('#btnStopPreview').onclick = () => playing && playing.stop();
+
 
 /* ---------- khởi động ---------- */
 function renderAll() { renderSrc(); renderScript(); renderVoices(); renderShots(); renderClips(); renderAssign(); }
