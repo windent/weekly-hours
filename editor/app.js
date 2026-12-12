@@ -49,7 +49,10 @@ function load() {
   $('#setTtsModel').value = st.ttsModel || 'eleven_v3'; $('#setSttModel').value = st.sttModel || 'scribe_v2';
   $('#setClaude').value = st.claude || ''; $('#setClaudeModel').value = st.claudeModel || 'claude-opus-5-5';
 }
-function estDur(text) { return Math.max(1.5, (text || '').length / 14); }
+const stripTags = t => String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+function estDur(text) { return Math.max(1.5, stripTags(text).length / 14); }
+const EFFECTS = [['excited', 'hào hứng'], ['happy', 'vui vẻ'], ['laughs', 'cười'], ['chuckles', 'cười khúc khích'], ['surprised', 'ngạc nhiên'],
+  ['curious', 'tò mò'], ['whispers', 'thì thầm'], ['shouts', 'hét to'], ['sighs', 'thở dài'], ['sarcastic', 'mỉa mai'], ['mischievously', 'tinh nghịch'], ['pause', 'ngừng một chút']];
 function lineDur(i) { return S.voiceMode === 'voiceNone' || !S.voices[i] ? estDur(S.script[i]?.text) : S.voices[i].dur + 0.15; }
 
 /* ---------- tabs ---------- */
@@ -63,7 +66,7 @@ document.querySelectorAll('.tabs').forEach(g => g.addEventListener('click', e =>
 /* ---------- cài đặt ---------- */
 $('#btnSettings').onclick = () => $('#settings').classList.toggle('hidden');
 $('#btnSaveSettings').onclick = () => {
-  S.settings = { eleven: $('#setEleven').value.trim(), voice: $('#setVoice').value.trim(), ttsModel: $('#setTtsModel').value.trim(),
+  S.settings = { ...S.settings, eleven: $('#setEleven').value.trim(), voice: $('#setVoice').value.trim(), ttsModel: $('#setTtsModel').value.trim(),
     sttModel: $('#setSttModel').value.trim(), claude: $('#setClaude').value.trim(), claudeModel: $('#setClaudeModel').value.trim() };
   save(); toast('Đã lưu cài đặt'); $('#settings').classList.add('hidden');
 };
@@ -93,13 +96,22 @@ function splitWords(words) {
   for (const w of words) {
     if (w.type === 'audio_event') continue;
     if (w.type === 'spacing') { if (cur) cur.text += ' '; continue; }
-    if (cur && (w.start - cur.end > 0.6 || cur.text.split(' ').length > 18)) { out.push(cur); cur = null; }
+    const nWords = cur ? cur.text.trim().split(/\s+/).length : 0;
+    if (cur && ((w.start - cur.end > 0.9 && nWords >= 5) || nWords >= 40)) { out.push(cur); cur = null; }
     if (!cur) cur = { start: w.start, end: w.end, text: '' };
     cur.text += w.text; cur.end = w.end;
     if (/[.!?…]$/.test(w.text)) { out.push(cur); cur = null; }
   }
   if (cur) out.push(cur);
-  return out.map(l => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() })).filter(l => l.text);
+  const lines = out.map(l => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() })).filter(l => l.text);
+  // câu trước chưa có dấu kết thúc mà câu sau quá ngắn thì gộp lại (vd "...anh không" + "tin được luôn ý.")
+  const merged = [];
+  for (const l of lines) {
+    const prev = merged[merged.length - 1];
+    if (prev && !/[.!?…]$/.test(prev.text) && l.text.split(' ').length <= 4) { prev.text += ' ' + l.text; prev.end = l.end; }
+    else merged.push(l);
+  }
+  return merged;
 }
 
 $('#btnStt').onclick = async () => {
@@ -227,8 +239,11 @@ function renderScript() {
   $('#scriptTable').innerHTML = S.script.map((l, i) => `<div class="line" data-i="${i}">
     <div class="meta">Câu ${i + 1}
       <select data-k="section">${Object.entries(SECTIONS).map(([k, v]) => `<option value="${k}" ${k === l.section ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      ${i > 0 ? '<button class="sm ghost" data-act="merge">⤒ Gộp với câu trên</button>' : ''}
+      <button class="sm ghost" data-act="split">✂ Tách tại con trỏ</button>
       <button class="sm ghost" data-act="del">Xoá</button></div>
     <textarea data-k="text" rows="2">${esc(l.text)}</textarea>
+    <div class="meta">🎭 <select data-act="fx"><option value="">Chèn hiệu ứng đọc tại con trỏ…</option>${EFFECTS.map(([k, v]) => `<option value="${k}">[${k}] ${v}</option>`).join('')}</select></div>
     <label>Cảnh cần có <input data-k="scene" value="${esc(l.scene)}"></label></div>`).join('');
 }
 $('#scriptTable').addEventListener('input', e => {
@@ -236,8 +251,29 @@ $('#scriptTable').addEventListener('input', e => {
   S.script[i][k] = el.value; if (k === 'text') S.voices[i] = null; save(); renderShots(); renderVoices(); renderAssign();
 });
 $('#scriptTable').addEventListener('click', e => {
-  if (e.target.dataset.act !== 'del') return;
-  const i = +e.target.closest('.line').dataset.i; S.script.splice(i, 1); S.voices.splice(i, 1); S.assign.splice(i, 1); save(); renderAll();
+  const act = e.target.dataset.act; if (!['del', 'merge', 'split'].includes(act)) return;
+  const row = e.target.closest('.line'), i = +row.dataset.i;
+  if (act === 'del') { S.script.splice(i, 1); S.voices.splice(i, 1); S.assign.splice(i, 1); }
+  if (act === 'merge') {
+    S.script[i - 1].text = (S.script[i - 1].text + ' ' + S.script[i].text).trim();
+    S.script.splice(i, 1); S.voices.splice(i - 1, 2, null); S.assign.splice(i, 1);
+  }
+  if (act === 'split') {
+    const ta = row.querySelector('textarea'), t = S.script[i].text; let pos = ta.selectionStart;
+    if (/\S/.test(t[pos - 1] || '') && /\S/.test(t[pos] || '')) pos = Math.max(0, t.lastIndexOf(' ', pos)); // không cắt giữa chữ
+    if (!pos || pos >= t.length) return toast('Bấm vào chỗ muốn tách trong câu trước, rồi bấm ✂');
+    S.script.splice(i, 1, { ...S.script[i], text: t.slice(0, pos).trim() }, { ...S.script[i], text: t.slice(pos).trim() });
+    S.voices.splice(i, 1, null, null); S.assign.splice(i, 0, S.assign[i]);
+  }
+  save(); renderAll();
+});
+$('#scriptTable').addEventListener('change', e => {
+  if (e.target.dataset.act !== 'fx' || !e.target.value) return;
+  const row = e.target.closest('.line'), i = +row.dataset.i, ta = row.querySelector('textarea');
+  const pos = ta.selectionStart ?? ta.value.length, tag = `[${e.target.value}] `;
+  ta.value = ta.value.slice(0, pos) + tag + ta.value.slice(pos); e.target.value = '';
+  S.script[i].text = ta.value; S.voices[i] = null; save(); renderVoices();
+  ta.focus(); ta.selectionStart = ta.selectionEnd = pos + tag.length;
 });
 $('#btnAddLine').onclick = () => { S.script.push({ section: 'keu_goi', text: '', scene: DEFAULT_SCENE.keu_goi }); save(); renderAll(); };
 
@@ -276,14 +312,81 @@ $('#voiceTable').addEventListener('click', async e => {
 });
 async function tts(i) {
   const st = S.settings; if (!st.eleven) throw new Error('Chưa có ElevenLabs key'); if (!st.voice) throw new Error('Chưa chọn giọng (voice ID)');
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(st.voice)}?output_format=mp3_44100_128`, {
+  const model = st.ttsModel || 'eleven_v3', vs = voiceSettings();
+  // chỉ v3/v4 hiểu hiệu ứng [..]; model khác sẽ đọc to chữ trong ngoặc nên bỏ đi
+  const text = /eleven_v[34]/.test(model) ? S.script[i].text : stripTags(S.script[i].text);
+  const call = settings => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(st.voice)}?output_format=mp3_44100_128`, {
     method: 'POST', headers: { 'xi-api-key': st.eleven, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-    body: JSON.stringify({ text: S.script[i].text, model_id: st.ttsModel || 'eleven_v3' })
+    body: JSON.stringify({ text, model_id: model, language_code: 'vi', voice_settings: settings })
   });
+  let r = await call(vs);
+  if (r.status === 400 || r.status === 422) r = await call({ stability: vs.stability, speed: vs.speed }); // model không nhận hết thông số thì gửi bớt
   if (!r.ok) throw new Error(r.status + ' ' + await r.text());
   const blob = await r.blob();
   S.voices[i] = { blob, url: URL.createObjectURL(blob), dur: await blobDuration(blob) };
 }
+function voiceSettings() {
+  return { stability: +$('#vsStability').value, similarity_boost: +$('#vsSimilarity').value, style: +$('#vsStyle').value,
+    speed: +$('#vsSpeed').value, use_speaker_boost: $('#vsBoost').checked };
+}
+function loadVoiceUI() {
+  const st = S.settings, vs = st.vs || {};
+  $('#vsModel').value = st.ttsModel || 'eleven_v3';
+  $('#vsStability').value = vs.stability ?? 0.5; $('#vsSimilarity').value = vs.similarity_boost ?? 0.75;
+  $('#vsStyle').value = vs.style ?? 0; $('#vsSpeed').value = vs.speed ?? 1; $('#vsBoost').checked = vs.use_speaker_boost ?? true;
+  $('#curVoice').textContent = st.voiceName || st.voice || 'chưa chọn';
+  showVsValues();
+}
+function showVsValues() {
+  ['vsSimilarity', 'vsStyle', 'vsSpeed'].forEach(id => { const o = $('#' + id + 'Val'); if (o) o.textContent = (+$('#' + id).value).toFixed(2); });
+  $('#fxHint').classList.toggle('hidden', /eleven_v[34]/.test($('#vsModel').value));
+}
+$('#voiceEleven').addEventListener('input', e => {
+  if (!e.target.id?.startsWith('vs')) return;
+  if (e.target.id === 'vsModel') S.settings.ttsModel = e.target.value.trim(); else S.settings.vs = voiceSettings();
+  $('#setTtsModel').value = S.settings.ttsModel || 'eleven_v3';
+  S.voices = S.voices.map(() => null); save(); showVsValues(); renderVoices();
+});
+function setVoice(id, name) {
+  S.settings.voice = id; S.settings.voiceName = name; $('#setVoice').value = id; save();
+  $('#curVoice').textContent = name || id; S.voices = S.voices.map(() => null); renderVoices(); toast('Đã chọn giọng ' + (name || id));
+}
+function voiceRow(v, shared) {
+  const tags = [v.gender || v.labels?.gender, v.age || v.labels?.age, v.descriptive || v.labels?.description, v.accent || v.labels?.accent].filter(Boolean).map(esc).join(' · ');
+  return `<div class="line"><div class="meta"><b style="color:#eee">${esc(v.name)}</b> ${tags}</div>
+    ${v.preview_url ? `<audio controls preload="none" src="${esc(v.preview_url)}" style="width:100%;height:34px"></audio>` : ''}
+    <button class="sm" data-voice="${esc(v.voice_id)}" data-name="${esc(v.name)}" ${shared ? `data-owner="${esc(v.public_owner_id)}"` : ''}>Dùng giọng này</button></div>`;
+}
+async function eleven(path, opt = {}) {
+  const key = S.settings.eleven; if (!key) throw new Error('Chưa có ElevenLabs key (vào ⚙️ Cài đặt)');
+  const r = await fetch('https://api.elevenlabs.io' + path, { ...opt, headers: { 'xi-api-key': key, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+  if (!r.ok) throw new Error(r.status + ' ' + await r.text());
+  return r.json();
+}
+$('#btnMyVoices').onclick = async () => {
+  try { const { voices } = await eleven('/v1/voices'); $('#voiceResults').innerHTML = voices.map(v => voiceRow(v, false)).join('') || '<p class="hint">Chưa có giọng nào.</p>'; }
+  catch (e) { toast('Lỗi: ' + e.message, 7000); }
+};
+$('#btnFindVoices').onclick = async () => {
+  const q = new URLSearchParams({ language: 'vi', page_size: '30', sort: 'usage_character_count_1y' });
+  const g = $('#vfGender').value; if (g) q.set('gender', g);
+  const sText = $('#vfSearch').value.trim(); if (sText) q.set('search', sText);
+  try {
+    const { voices } = await eleven('/v1/shared-voices?' + q);
+    $('#voiceResults').innerHTML = voices.map(v => voiceRow(v, true)).join('') || '<p class="hint">Không tìm thấy, thử bỏ bớt điều kiện.</p>';
+  } catch (e) { toast('Lỗi: ' + e.message, 7000); }
+};
+$('#voiceResults').addEventListener('click', async e => {
+  const b = e.target.closest('[data-voice]'); if (!b) return;
+  let id = b.dataset.voice; const name = b.dataset.name;
+  if (b.dataset.owner) {  // giọng trong thư viện: thêm vào "My Voices" trước
+    b.disabled = true; b.textContent = 'Đang thêm...';
+    try { id = (await eleven(`/v1/voices/add/${encodeURIComponent(b.dataset.owner)}/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ new_name: name }) })).voice_id || id; }
+    catch (er) { b.disabled = false; b.textContent = 'Dùng giọng này'; return toast('Không thêm được giọng (gói miễn phí có thể không cho dùng giọng thư viện qua API): ' + er.message, 9000); }
+  }
+  setVoice(id, name);
+});
+
 $('#btnTtsAll').onclick = async () => {
   const b = $('#btnTtsAll'); b.disabled = true;
   try { for (let i = 0; i < S.script.length; i++) { b.textContent = `Đang đọc ${i + 1}/${S.script.length}...`; await tts(i); renderVoices(); } toast('Đã đọc xong'); }
@@ -377,7 +480,7 @@ function buildTimeline() {
     const prevSame = i > 0 && (S.assign[i - 1] ?? 0) === c;
     const start = prevSame ? used[c] : (used[c] || 0);
     const clipDur = S.clips[c].dur;
-    segs.push({ i, start: t, dur: d, clip: c, clipStart: start % Math.max(0.1, clipDur - 0.1), text: l.text });
+    segs.push({ i, start: t, dur: d, clip: c, clipStart: start % Math.max(0.1, clipDur - 0.1), text: stripTags(l.text) });
     used[c] = start + d; t += d;
   });
   return { segs, total: t };
@@ -480,5 +583,5 @@ $('#btnRender').onclick = async () => {
 
 /* ---------- khởi động ---------- */
 function renderAll() { renderSrc(); renderScript(); renderVoices(); renderShots(); renderClips(); renderAssign(); }
-load(); renderAll();
+load(); loadVoiceUI(); renderAll();
 window.__S = S; // để kiểm tra
