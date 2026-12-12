@@ -553,6 +553,7 @@ function renderAssign() {
       <div class="hint">${esc(l.scene)}</div>
       <label>Lấy từ giây <b>${sg.clipStart.toFixed(1)}</b> → ${end.toFixed(1)}s ${S.clipStart[i] == null ? '<span class="tag">tự động</span>' : ''}
         <input type="range" data-k="start" min="0" max="${max.toFixed(1)}" step="0.1" value="${sg.clipStart.toFixed(1)}"></label>
+      <button class="sm" data-k="trim">🔍 Chỉnh thời gian (màn hình lớn)</button>
       ${short ? `<div class="hint">⚠️ Clip ngắn hơn câu ${(d - (c.dur - sg.clipStart)).toFixed(1)}s, sẽ ${$('#shortMode').value === 'slow' ? 'làm chậm clip' : 'lặp lại từ đầu clip'}.</div>` : ''}</td>
     <td><canvas data-k="thumb" width="54" height="96" style="border-radius:6px;background:#000"></canvas></td></tr>`;
   }).join('')}</table>`;
@@ -580,6 +581,62 @@ $('#assignTable').addEventListener('input', e => {
   drawThumb(i, +e.target.value);
 });
 $('#shortMode').onchange = () => renderAssign();
+$('#assignTable').addEventListener('click', e => { if (e.target.dataset.k === 'trim') openTrim(+e.target.closest('tr').dataset.i); });
+
+/* màn hình lớn chọn đoạn clip: kéo mốc, xem thử đúng đoạn sẽ dùng */
+const trim = { i: -1, start: 0, dur: 0, rate: 1, loop: true, raf: 0 };
+function openTrim(i) {
+  const seg = buildTimeline().segs[i], c = S.clips[seg.clip], v = $('#trimVideo');
+  Object.assign(trim, { i, start: seg.clipStart, dur: seg.dur * seg.vrate, rate: seg.vrate, max: Math.max(0, c.dur - 0.1) });
+  $('#trimTitle').textContent = `Câu ${i + 1} · cần ${seg.dur.toFixed(1)}s · Clip ${seg.clip + 1} (${c.dur.toFixed(1)}s)`;
+  $('#trimText').textContent = stripTags(S.script[i].text);
+  const r = $('#trimRange'); r.max = trim.max.toFixed(1); r.value = trim.start.toFixed(1);
+  v.src = c.url; v.muted = true; $('#trimMute').textContent = '🔇';
+  v.onloadedmetadata = () => { v.currentTime = trim.start; };
+  $('#trimModal').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  trimShow();
+}
+function trimShow() {
+  const end = Math.min(S.clips[buildTimeline().segs[trim.i].clip].dur, trim.start + trim.dur);
+  $('#trimVal').textContent = `${trim.start.toFixed(1)}s → ${end.toFixed(1)}s`;
+  const pct = x => (x / (trim.max + 0.1) * 100).toFixed(2) + '%';
+  $('#trimBar').style.left = pct(trim.start); $('#trimBar').style.width = `calc(${pct(end)} - ${pct(trim.start)})`;
+}
+function trimSet(t, show = true) {
+  trim.start = Math.max(0, Math.min(trim.max, Math.round(t * 10) / 10));
+  $('#trimRange').value = trim.start.toFixed(1); trimShow();
+  const v = $('#trimVideo'); if (show) { trimStop(); v.currentTime = trim.start; }
+}
+function trimStop() { cancelAnimationFrame(trim.raf); $('#trimVideo').pause(); $('#trimPlay').textContent = '▶️ Xem thử đoạn này'; }
+function trimPlay() {
+  const v = $('#trimVideo');
+  if (!v.paused) return trimStop();
+  v.currentTime = trim.start; v.playbackRate = trim.rate; v.play().catch(() => { });
+  $('#trimPlay').textContent = '⏸ Dừng';
+  const tick = () => {
+    if (v.currentTime >= trim.start + trim.dur - 0.03 || v.ended) {
+      if (trim.loop) { v.currentTime = trim.start; if (v.paused) v.play().catch(() => { }); } else return trimStop();
+    }
+    trim.raf = requestAnimationFrame(tick);
+  };
+  trim.raf = requestAnimationFrame(tick);
+}
+function closeTrim(saveIt) {
+  trimStop(); $('#trimModal').classList.add('hidden'); document.body.style.overflow = '';
+  if (saveIt) { S.clipStart[trim.i] = trim.start; renderAssign(); toast(`Câu ${trim.i + 1}: lấy từ giây ${trim.start.toFixed(1)}`); }
+  $('#trimVideo').removeAttribute('src'); $('#trimVideo').load();
+}
+$('#trimRange').addEventListener('input', e => trimSet(+e.target.value));
+$('#trimModal').addEventListener('click', e => {
+  const k = e.target.dataset.trim; if (!k) return;
+  if (k === 'play') trimPlay();
+  if (k === 'save') closeTrim(true);
+  if (k === 'cancel') closeTrim(false);
+  if (k === 'loop') { trim.loop = !trim.loop; e.target.textContent = trim.loop ? '🔁 Lặp lại: bật' : '🔁 Lặp lại: tắt'; }
+  if (k === 'mute') { const v = $('#trimVideo'); v.muted = !v.muted; e.target.textContent = v.muted ? '🔇' : '🔊'; }
+  if (k === 'here') trimSet($('#trimVideo').currentTime, false);
+  if (/^[-+]/.test(k)) trimSet(trim.start + +k);
+});
 
 /* ---------- BƯỚC 5: xuất video ---------- */
 $('#musicFile').onchange = e => { S.music = e.target.files[0] || null; };

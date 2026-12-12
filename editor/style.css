@@ -46,3 +46,11 @@ code{background:#2a2a33;padding:1px 4px;border-radius:4px}
 progress{width:100%}
 a.back{color:#aaa;text-decoration:none;font-size:13px;white-space:nowrap}
 #acct button{margin-left:6px}
+.modal{position:fixed;inset:0;z-index:8;background:#000d;display:flex;align-items:center;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+.modal-box{background:#1a1a20;border:1px solid #2a2a33;border-radius:14px;padding:12px;width:100%;max-width:520px;max-height:100%;overflow:auto}
+.trim-stage{position:relative;display:flex;justify-content:center;background:#000;border-radius:10px}
+.trim-stage video{width:100%;max-height:58vh;object-fit:contain;border-radius:10px}
+.trim-mute{position:absolute;right:8px;bottom:8px}
+.trim-track{position:relative;height:8px;background:#2a2a33;border-radius:4px;margin:12px 0 2px}
+#trimBar{position:absolute;top:0;height:100%;background:#fe2c55;border-radius:4px;min-width:3px}
+#trimRange{height:32px}
