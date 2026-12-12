@@ -114,7 +114,7 @@ $('#btnSettings').onclick = () => $('#settings').classList.toggle('hidden');
 $('#btnSaveSettings').onclick = () => {
   S.settings = { ...S.settings, eleven: $('#setEleven').value.trim(), voice: $('#setVoice').value.trim(), ttsModel: $('#setTtsModel').value.trim(),
     sttModel: $('#setSttModel').value.trim(), claude: $('#setClaude').value.trim(), claudeModel: $('#setClaudeModel').value.trim() };
-  save(); toast('Đã lưu cài đặt'); $('#settings').classList.add('hidden');
+  save(); toast('Đã lưu cài đặt'); $('#settings').classList.add('hidden'); refreshCredits();
 };
 $('#btnClearKeys').onclick = () => { $('#setEleven').value = ''; $('#setClaude').value = ''; $('#btnSaveSettings').click(); };
 $('#btnLoadVoices').onclick = async () => {
@@ -178,7 +178,7 @@ $('#btnStt').onclick = async () => {
     if (!S.transcript.length && j.text) S.transcript = parseManual(j.text.replace(/([.!?])\s+/g, '$1\n'));
     save(); renderSrc(); toast('Đã tách ' + S.transcript.length + ' câu');
   } catch (e) { toast('Lỗi tách lời: ' + e.message, 8000); }
-  b.disabled = false; b.textContent = 'Tách lời';
+  b.disabled = false; b.textContent = 'Tách lời'; refreshCredits();
 };
 
 function parseTime(s) { const p = s.split(':').map(Number); return p.length === 2 ? p[0] * 60 + p[1] : p[0]; }
@@ -294,7 +294,7 @@ function renderScript() {
 }
 $('#scriptTable').addEventListener('input', e => {
   const el = e.target, i = +el.closest('.line').dataset.i, k = el.dataset.k; if (!k) return;
-  S.script[i][k] = el.value; if (k === 'text') S.voices[i] = null; save(); renderShots(); renderVoices(); renderAssign();
+  S.script[i][k] = el.value; if (k === 'text') S.voices[i] = null; save(); renderShots(); renderVoices(); renderAssign(); ttsCostHint();
 });
 $('#scriptTable').addEventListener('click', e => {
   const act = e.target.dataset.act; if (!['del', 'merge', 'split'].includes(act)) return;
@@ -347,7 +347,7 @@ const recState = { i: -1, rec: null };
 $('#voiceTable').addEventListener('click', async e => {
   const act = e.target.dataset.act; if (!act) return;
   const i = +e.target.closest('.line').dataset.i;
-  if (act === 'tts') { e.target.disabled = true; try { await tts(i); } catch (er) { toast('Lỗi đọc: ' + er.message, 7000); } renderVoices(); }
+  if (act === 'tts') { e.target.disabled = true; try { await tts(i); } catch (er) { toast('Lỗi đọc: ' + er.message, 7000); } renderVoices(); refreshCredits(); }
   if (act === 'rec') {
     if (recState.i === i) { recState.rec.stop(); return; }
     if (recState.rec) recState.rec.stop();
@@ -446,7 +446,7 @@ $('#btnTtsAll').onclick = async () => {
   const b = $('#btnTtsAll'); b.disabled = true;
   try { for (let i = 0; i < S.script.length; i++) { b.textContent = `Đang đọc ${i + 1}/${S.script.length}...`; await tts(i); renderVoices(); } toast('Đã đọc xong'); }
   catch (e) { toast('Lỗi đọc: ' + e.message, 7000); }
-  b.disabled = false; b.textContent = 'Đọc tất cả câu'; renderAssign();
+  b.disabled = false; b.textContent = 'Đọc tất cả câu'; renderAssign(); refreshCredits();
 };
 
 /* ---------- BƯỚC 4: clip ---------- */
@@ -705,6 +705,27 @@ $('#btnRender').onclick = () => runTimeline(true);
 $('#btnStopPreview').onclick = () => playing && playing.stop();
 
 
+/* ---------- credit ElevenLabs còn lại ---------- */
+async function refreshCredits() {
+  const el = $('#credits'), key = S.settings.eleven;
+  if (!key) { el.textContent = ''; return; }
+  try {
+    const r = await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': key } });
+    if (r.status === 401 || r.status === 403) { el.innerHTML = '⚠️ Không xem được credit: key chưa bật quyền <b>User → Read</b> trên ElevenLabs.'; return; }
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(), left = Math.max(0, j.character_limit - j.character_count);
+    const reset = j.next_character_count_reset_unix ? new Date(j.next_character_count_reset_unix * 1000).toLocaleDateString('vi-VN') : '';
+    const low = left < j.character_limit * 0.1;
+    el.innerHTML = `🔊 ElevenLabs: còn <b style="color:${low ? '#ff7b7b' : '#eee'}">${left.toLocaleString('vi-VN')}</b> / ${j.character_limit.toLocaleString('vi-VN')} credit` +
+      ` (gói ${esc(j.tier)})${reset ? ' · làm mới ngày ' + reset : ''} <button class="sm ghost" id="btnCredits">↻</button>`;
+  } catch (e) { el.innerHTML = 'Không xem được credit ElevenLabs (' + esc(e.message) + ') <button class="sm ghost" id="btnCredits">↻</button>'; }
+}
+$('#credits').addEventListener('click', e => { if (e.target.id === 'btnCredits') refreshCredits(); });
+function ttsCostHint() {
+  const n = S.script.reduce((a, l) => a + l.text.length, 0);
+  $('#ttsCost').textContent = n ? `Đọc tất cả tốn khoảng ${n.toLocaleString('vi-VN')} credit (mỗi ký tự 1 credit; Flash rẻ hơn tuỳ gói).` : '';
+}
+
 /* ---------- đăng nhập Google (dùng chung với Weekly Hours) & đồng bộ cài đặt ---------- */
 // Cài đặt lưu ở users/{uid}/data/editor, cùng chỗ với dữ liệu Weekly Hours; quy tắc Firestore chỉ cho chính chủ đọc/ghi.
 const cloud = { doc: null, user: null, t: null, applying: false };
@@ -735,7 +756,7 @@ function initCloud() {
         const remote = sn.data().settings || {};
         // key chỉ có trên máy này mà chưa đồng bộ thì giữ lại
         cloud.applying = true; S.settings = { ...remote, eleven: remote.eleven || S.settings.eleven || '', claude: remote.claude || S.settings.claude || '' };
-        save(); applySettings(); renderAll(); updateQualityHint(); cloud.applying = false;
+        save(); applySettings(); renderAll(); updateQualityHint(); cloud.applying = false; refreshCredits();
         toast('Đã tải cài đặt từ tài khoản');
       }
       cloudSave();   // đẩy cài đặt hiện tại lên (lần đầu đăng nhập)
@@ -749,7 +770,7 @@ function initCloud() {
 $('#syncKeys').onchange = e => { S.settings.syncKeys = e.target.checked; save(); };
 
 /* ---------- khởi động ---------- */
-function renderAll() { renderSrc(); renderScript(); renderVoices(); renderShots(); renderClips(); renderAssign(); }
+function renderAll() { renderSrc(); renderScript(); renderVoices(); ttsCostHint(); renderShots(); renderClips(); renderAssign(); }
 load(); applySettings();
-renderAll(); updateQualityHint(); initCloud();
+renderAll(); updateQualityHint(); initCloud(); refreshCredits();
 window.__S = S; // để kiểm tra
