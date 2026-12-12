@@ -468,10 +468,10 @@ $('#clipFiles').onchange = async e => {
   for (const f of files) {
     try {
       const url = URL.createObjectURL(f), v = await loadVideo(url);
-      S.clips.push({ file: f, url, name: f.name, dur: v.duration, thumbs: await grabFrames(v, [0.2, 0.5, 0.8]) });
+      S.clips.push({ file: f, url, name: f.name, dur: v.duration, w: v.videoWidth, h: v.videoHeight, thumbs: await grabFrames(v, [0.2, 0.5, 0.8]) });
     } catch (er) { toast(f.name + ': ' + er.message); }
   }
-  e.target.value = ''; renderClips(); if (!S.assign.some(x => x != null)) assignByOrder(); renderAssign();
+  e.target.value = ''; renderClips(); updateQualityHint(); if (!S.assign.some(x => x != null)) assignByOrder(); renderAssign();
 };
 function renderClips() {
   $('#clipGrid').innerHTML = S.clips.map((c, i) => `<div class="clip"><b>${i + 1}</b><img src="${c.thumbs[1]}"><div>${c.dur.toFixed(1)}s</div>
@@ -568,6 +568,18 @@ function buildTimeline() {
   });
   return { segs, total: t };
 }
+// bitrate theo độ phân giải x chất lượng (Mbps)
+const BITRATE = { 720: { std: 4, high: 8, max: 12 }, 1080: { std: 8, high: 14, max: 20 } };
+const bitrate = () => BITRATE[$('#resolution').value][$('#quality').value] * 1e6;
+function updateQualityHint() {
+  const mb = bitrate() / 8e6 * 30 + 0.5;  // ước tính cho video 30 giây, tính cả tiếng
+  const big = S.clips.filter(c => Math.min(c.w || 0, c.h || 0) >= 1080).length;
+  $('#qualityHint').textContent = `Video 30 giây nặng khoảng ${Math.round(mb)} MB.` +
+    (big && $('#resolution').value === '720' ? ` ${big} clip của bạn là 1080p, chọn 1080×1920 để giữ nét.` : '') +
+    ($('#resolution').value === '1080' ? ' iPhone đời cũ có thể giật khi xuất 1080p, nếu giật thì quay về 720p.' : '');
+  S.settings.out = { res: $('#resolution').value, q: $('#quality').value }; save();
+}
+$('#resolution').onchange = $('#quality').onchange = updateQualityHint;
 function pickMime() {
   const list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4;codecs=avc3,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   return list.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
@@ -618,7 +630,7 @@ async function runTimeline(record) {
     await Promise.all(vids.map(v => v.readyState >= 2 ? 0 : new Promise(r => { v.onloadeddata = r; setTimeout(r, 5000); })));
     const res = +$('#resolution').value, W = res, H = Math.round(res * 16 / 9);
     const cv = $('#canvas'); cv.width = W; cv.height = H; cv.classList.remove('hidden');
-    const ctx = cv.getContext('2d'); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const { segs, total } = buildTimeline();
 
     // âm thanh
@@ -632,7 +644,7 @@ async function runTimeline(record) {
     let rec = null, mime = '', chunks = [], done = null;
     if (record) {
       const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
-      mime = pickMime(); rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: res >= 1080 ? 8e6 : 4e6 } : {});
+      mime = pickMime(); rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: bitrate() } : {});
       rec.ondataavailable = e => e.data.size && chunks.push(e.data);
       done = new Promise(r => rec.onstop = r);
     }
@@ -689,5 +701,6 @@ $('#btnStopPreview').onclick = () => playing && playing.stop();
 function renderAll() { renderSrc(); renderScript(); renderVoices(); renderShots(); renderClips(); renderAssign(); }
 load(); loadVoiceUI();
 { const sp = S.settings.speed || {}; $('#spGlobal').value = sp.g ?? 1; $('#spMatch').checked = sp.match ?? true; $('#spTrim').checked = sp.trim ?? true; $('#spGlobalVal').textContent = 'x' + (+$('#spGlobal').value).toFixed(2); }
-renderAll();
+{ const o = S.settings.out || {}; if (o.res) $('#resolution').value = o.res; if (o.q) $('#quality').value = o.q; }
+renderAll(); updateQualityHint();
 window.__S = S; // để kiểm tra

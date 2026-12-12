@@ -151,7 +151,11 @@
   <label>Âm lượng tiếng clip <input id="clipVol" type="range" min="0" max="1" step="0.05" value="0.6"></label>
   <label class="check"><input id="showSubs" type="checkbox" checked> Hiện chữ phụ đề trên video</label>
   <label>Độ phân giải
-    <select id="resolution"><option value="720">720×1280 (nhẹ, hợp iPhone)</option><option value="1080">1080×1920</option></select>
+    <select id="resolution"><option value="720">720×1280 (nhẹ, hợp iPhone)</option><option value="1080">1080×1920 (Full HD, nét hơn)</option></select>
+  </label>
+  <label>Chất lượng
+    <select id="quality"><option value="std">Tiêu chuẩn (file nhẹ)</option><option value="high">Cao</option><option value="max">Rất cao (file nặng)</option></select>
+    <span id="qualityHint" class="hint"></span>
   </label>
   <div class="row">
     <button id="btnPreview" class="ghost" style="flex:1;padding:14px;font-size:16px">▶️ Xem trước</button>
