@@ -22,6 +22,9 @@ const S = {
   clips: [],               // [{file,url,dur,thumbs:[dataURL],name}]
   assign: [],              // chỉ số clip cho từng câu
   clipStart: [],           // giây bắt đầu trong clip cho từng câu (null = tự động)
+  srcCuts: [],             // các mốc đổi cảnh trong video gốc (giây)
+  scenes: [],              // chế độ đổi cảnh theo nhịp: [{dur, clip, start}] độc lập với câu
+  scenesAuto: true, scenesTotal: 0,
   voiceMode: 'voiceRec',
   settings: {}
 };
@@ -38,13 +41,14 @@ async function blobDuration(blob) {
 function save() {
   cloudSave();
   localStorage.setItem(LS, JSON.stringify({ settings: S.settings, script: S.script, transcript: S.transcript,
-    productName: $('#productName').value, productNote: $('#productNote').value }));
+    productName: $('#productName').value, productNote: $('#productNote').value, srcCuts: S.srcCuts, srcDur: S.srcDur }));
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(LS) || '{}');
     S.settings = d.settings || {}; S.script = d.script || []; S.transcript = d.transcript || [];
     $('#productName').value = d.productName || ''; $('#productNote').value = d.productNote || '';
+    S.srcCuts = d.srcCuts || []; if (d.srcDur) S.srcDur = d.srcDur;
   } catch { }
 }
 function applySettings() {
@@ -56,6 +60,7 @@ function applySettings() {
   { const sp = st.speed || {}; $('#spGlobal').value = sp.g ?? 1; $('#spMatch').checked = sp.match ?? true; $('#spTrim').checked = sp.trim ?? true; $('#spGlobalVal').textContent = 'x' + (+$('#spGlobal').value).toFixed(2); }
   { const o = st.out || {}; if (o.res) $('#resolution').value = o.res; if (o.q) $('#quality').value = o.q; }
   $('#syncKeys').checked = st.syncKeys ?? true;
+  $('#cutMode').value = st.cutMode || 'scene'; $('#sceneLen').value = String(st.sceneLen ?? 0);
 }
 
 const stripTags = t => String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
@@ -134,7 +139,44 @@ $('#srcVideo').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   S.srcFile = f; const v = $('#srcPreview'); v.src = URL.createObjectURL(f); v.classList.remove('hidden');
   v.onloadedmetadata = () => { S.srcDur = v.duration; };
+  S.srcCuts = []; analyzeSrcCuts(f);
 };
+
+/* phát hiện mốc đổi cảnh của video gốc: so khác biệt giữa các khung hình nhỏ */
+async function detectCuts(v, onProgress, step = 0.2) {
+  const W = 24, H = 42, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  let prev = null; const diffs = [];
+  for (let t = 0; t < v.duration - 0.05; t += step) {
+    await seek(v, t); ctx.drawImage(v, 0, 0, W, H);
+    const d = ctx.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+    for (let k = 0; k < g.length; k++) g[k] = d[4 * k] * 0.3 + d[4 * k + 1] * 0.59 + d[4 * k + 2] * 0.11;
+    if (prev) { let sum = 0; for (let k = 0; k < g.length; k++) sum += Math.abs(g[k] - prev[k]); diffs.push({ t: t - step / 2, d: sum / g.length }); }
+    prev = g; onProgress?.(t / v.duration);
+  }
+  const sorted = diffs.map(x => x.d).sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)] || 0;
+  const thr = Math.max(14, med * 3), cuts = []; let last = 0;
+  diffs.forEach((x, k) => {
+    const peak = x.d >= (diffs[k - 1]?.d ?? 0) && x.d >= (diffs[k + 1]?.d ?? 0);
+    if (x.d > thr && peak && x.t - last >= 0.8 && v.duration - x.t >= 0.5) { cuts.push(+x.t.toFixed(2)); last = x.t; }
+  });
+  return cuts;
+}
+async function analyzeSrcCuts(f) {
+  const info = $('#srcCutInfo'); info.textContent = 'Đang dò các mốc đổi cảnh của video gốc...';
+  const url = URL.createObjectURL(f);
+  try {
+    const v = await loadVideo(url); S.srcDur = v.duration;
+    try { S.srcCuts = await detectCuts(v, p => info.textContent = `Đang dò mốc đổi cảnh... ${Math.round(p * 100)}%`); }
+    finally { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
+    S.scenesAuto = true; S.scenesTotal = 0; save(); renderCutInfo(); renderShots(); renderAssign();
+  } catch (e) { info.textContent = 'Không dò được mốc đổi cảnh: ' + e.message; }
+  finally { URL.revokeObjectURL(url); }
+}
+function renderCutInfo() {
+  const n = S.srcCuts.length, info = $('#srcCutInfo'); if (!info) return;
+  info.textContent = S.srcDur && (n || S.srcFile) ? `🎞 Video gốc có ${n + 1} cảnh, trung bình ${(S.srcDur / (n + 1)).toFixed(1)}s đổi cảnh một lần${n ? ' (mốc: ' + S.srcCuts.map(c => c.toFixed(1) + 's').join(', ') + ')' : ''}.` : '';
+}
 
 function splitWords(words) {
   // gom từ (ElevenLabs) thành câu: ngắt ở dấu câu, khoảng lặng > 0.6s, hoặc quá dài
@@ -267,6 +309,7 @@ async function claude(content, maxTokens = 8000) {
     messages: [{ role: 'user', content }]
   });
   if (msg.stop_reason === 'refusal') throw new Error('Claude từ chối yêu cầu này');
+  claude.last = msg.usage;
   return msg.content.filter(b => b.type === 'text').map(b => b.text).join('');
 }
 $('#btnRewriteAI').onclick = async () => {
@@ -278,10 +321,83 @@ $('#btnRewriteAI').onclick = async () => {
 };
 
 function setScript(arr) {
-  S.script = arr; S.voices = []; S.assign = []; S.clipStart = []; save(); renderAll();
+  S.script = arr; S.voices = []; S.assign = []; S.clipStart = []; S.scenes = []; S.scenesAuto = true; save(); renderAll();
 }
+
+/* ---------- Claude tự thêm hiệu ứng đọc + viết "cảnh cần có" từ khung hình video gốc ---------- */
+const fxAllowed = () => /v3|v4/.test(S.settings.ttsModel || 'eleven_v3');
+const PRICE = { opus: [4, 20], sonnet: [2, 10], haiku: [0.1, 0.5], fable: [8, 40] };  // USD / 1 triệu token
+function usdCost(u) {
+  const m = S.settings.claudeModel || 'claude-opus-5-5', p = PRICE[Object.keys(PRICE).find(k => m.includes(k)) || 'opus'];
+  return ((u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0)) * p[0] / 1e6 + (u.output_tokens || 0) * p[1] / 1e6;
+}
+const vnd = usd => Math.round(usd * 26000 / 100) * 100;
+function lineSrcTime(i) {
+  if (S.transcript[i]) return S.transcript[i].start;
+  const n = S.script.length; return S.srcDur ? S.srcDur * i / Math.max(1, n) : null;
+}
+async function srcFrames(max = 14) {
+  if (!S.srcFile) return [];
+  const url = URL.createObjectURL(S.srcFile), v = await loadVideo(url);
+  try {
+    const D = v.duration, pts = [0, ...S.srcCuts.filter(c => c < D), D];
+    let times = pts.slice(0, -1).map((c, j) => (c + pts[j + 1]) / 2);
+    if (times.length < 6) { const n = Math.min(max, Math.max(6, Math.ceil(D / 1.5))); times = Array.from({ length: n }, (_, j) => (j + 0.5) * D / n); }
+    if (times.length > max) times = Array.from({ length: max }, (_, j) => times[Math.floor(j * times.length / max)]);
+    const c = document.createElement('canvas'); c.width = 320; c.height = Math.round(320 * v.videoHeight / v.videoWidth) || 568;
+    const out = [];
+    for (const t of times) { await seek(v, t); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push({ t, data: c.toDataURL('image/jpeg', 0.7).split(',')[1] }); }
+    return out;
+  } finally { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); URL.revokeObjectURL(url); }
+}
+function fxPrompt(hasFrames) {
+  const fx = fxAllowed();
+  return `Bạn là người dựng video TikTok affiliate đồ ăn vặt bằng tiếng Việt.
+${hasFrames ? 'Các ảnh ở trên là khung hình của video gốc (video mẫu của đối thủ), mỗi ảnh ghi giây của nó.\n' : ''}Dưới đây là lời thoại của tôi, mỗi dòng một câu, kèm mốc thời gian tương ứng trong video gốc và phần của video.
+Làm cho TỪNG câu:
+1. ${fx ? `Chèn hiệu ứng đọc (audio tag của ElevenLabs v3, viết trong ngoặc vuông) vào chỗ hợp lý để giọng đọc sinh động như người thật đang review. Mỗi câu 0–2 tag, không phải câu nào cũng cần. Chỉ dùng các tag: ${EFFECTS.map(([k, v]) => `[${k}] (${v})`).join(', ')}. GIỮ NGUYÊN từng chữ và dấu câu của câu, chỉ chèn thêm tag.` : 'Không chèn hiệu ứng đọc (giọng đang dùng không hỗ trợ). Giữ nguyên từng chữ của câu.'}
+2. Viết "scene": cảnh cần quay cho câu đó, ngắn gọn (dưới 20 chữ), ${hasFrames ? 'bám theo khung hình video gốc ở đúng mốc thời gian (góc máy, tay đang làm gì, sản phẩm trông thế nào)' : 'hợp với nội dung câu'}. Chỉ quay tay cầm sản phẩm sát ống kính, không lộ mặt.
+3. Giữ nguyên "section".
+Trả về đúng ${S.script.length} phần tử theo đúng thứ tự, chỉ JSON, không giải thích:
+[{"section":"mo_dau|gioi_thieu|can_canh|dung_thu|keu_goi","text":"...","scene":"..."}]
+
+Lời:
+${S.script.map((l, i) => { const t = lineSrcTime(i); return `${i + 1}. ${t != null ? '[' + fmt(t) + '] ' : ''}(${l.section}) ${l.text}`; }).join('\n')}`;
+}
+function applyFx(arr) {
+  let kept = 0;
+  S.script.forEach((l, i) => {
+    const r = arr[i]; if (!r) return;
+    const same = stripTags(r.text).replace(/\s+/g, ' ') === stripTags(l.text).replace(/\s+/g, ' ');
+    if (same && r.text !== l.text) { l.text = r.text; S.voices[i] = null; } else if (!same) kept++;
+    if (r.scene) l.scene = r.scene;
+  });
+  save(); renderAll(); return kept;
+}
+$('#btnAiFx').onclick = async () => {
+  if (!S.script.length) return toast('Chưa có lời (bấm "Dùng nguyên lời" hoặc viết lại trước)');
+  if (!S.settings.claude) {
+    try { await navigator.clipboard.writeText(fxPrompt(false)); toast('Chưa có Claude key: đã copy prompt (không kèm ảnh). Dán vào chat Claude rồi dán kết quả vào ô "Dán kết quả".', 7000); }
+    catch { $('#pasteJson').value = fxPrompt(false); toast('Prompt đã nằm trong ô "Dán kết quả", tự copy giúp mình'); }
+    $('[data-tab="modeRewrite"]').click(); $('#modeRewrite details').open = true; return;
+  }
+  const b = $('#btnAiFx'), label = b.textContent; b.disabled = true;
+  try {
+    b.textContent = 'Đang lấy khung hình video gốc...';
+    const frames = await srcFrames();
+    const content = [];
+    frames.forEach(f => { content.push({ type: 'text', text: `Giây ${f.t.toFixed(1)}:` }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f.data } }); });
+    content.push({ type: 'text', text: fxPrompt(frames.length > 0) });
+    b.textContent = `Claude đang xem ${frames.length} khung hình...`;
+    const kept = applyFx(parseScriptJson(await claude(content, 6000)));
+    const cost = claude.last ? usdCost(claude.last) : 0;
+    $('#aiFxHint').textContent = `Lần vừa rồi tốn khoảng ${vnd(cost).toLocaleString('vi-VN')}đ ($${cost.toFixed(3)}).`;
+    toast(`Xong! ${fxAllowed() ? 'Đã thêm hiệu ứng đọc và ' : ''}viết lại cảnh cần có${frames.length ? ' theo video gốc' : ''}.${kept ? ` ${kept} câu Claude lỡ sửa chữ nên giữ lời cũ.` : ''}`, 6000);
+  } catch (e) { toast('Lỗi: ' + e.message, 7000); }
+  b.disabled = false; b.textContent = label;
+};
 function renderScript() {
-  $('#btnAddLine').classList.toggle('hidden', !S.script.length);
+  $('#btnAddLine').classList.toggle('hidden', !S.script.length); $('#aiFxBox').classList.toggle('hidden', !S.script.length);
   $('#scriptTable').innerHTML = S.script.map((l, i) => `<div class="line" data-i="${i}">
     <div class="meta">Câu ${i + 1}
       <select data-k="section">${Object.entries(SECTIONS).map(([k, v]) => `<option value="${k}" ${k === l.section ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -450,11 +566,52 @@ $('#btnTtsAll').onclick = async () => {
 };
 
 /* ---------- BƯỚC 4: clip ---------- */
+/* hai cách ghép: "scene" = đổi cảnh theo nhịp riêng (có thể đổi giữa câu, như video mẫu); "line" = mỗi câu một cảnh */
+const sceneMode = () => (S.settings.cutMode || 'scene') === 'scene';
+function lineTimes() { let t = 0; return S.script.map((l, i) => { const d = lineDur(i), o = { i, start: t, dur: d, text: stripTags(l.text) }; t += d; return o; }); }
+function suggestScenes(total, lines) {
+  const len = +(S.settings.sceneLen || 0);
+  let cuts;
+  if (!len && S.srcCuts.length && S.srcDur) {        // theo nhịp video gốc
+    const k = total / S.srcDur;
+    if (k > 0.75 && k < 1.33) cuts = S.srcCuts.map(c => c * k);   // dài gần bằng video gốc: cắt đúng các mốc tương ứng
+    else {   // dài/ngắn hơn nhiều: lặp lại nhịp (độ dài từng cảnh) của video gốc
+      const pts = [0, ...S.srcCuts, S.srcDur], lens = pts.slice(1).map((x, j) => x - pts[j]); cuts = [];
+      for (let t = 0, j = 0; ; j++) { t += lens[j % lens.length]; if (t >= total - 0.5) break; cuts.push(t); }
+    }
+  }
+  else { const n = Math.max(1, Math.round(total / (len || 3))); cuts = Array.from({ length: n - 1 }, (_, j) => (j + 1) * total / n); }
+  const bounds = lines.slice(1).map(l => l.start);
+  cuts = cuts.map(c => bounds.find(b => Math.abs(b - c) < 0.35) ?? c).sort((a, b) => a - b);  // gần ranh giới câu thì cắt đúng ranh giới
+  const pts = [0]; for (const c of cuts) if (c - pts[pts.length - 1] >= 0.8 && total - c >= 0.8) pts.push(c);
+  pts.push(total);
+  return pts.slice(0, -1).map((p, j) => ({ dur: +(pts[j + 1] - p).toFixed(2), clip: null, start: null }));
+}
+function ensureScenes() {
+  if (!sceneMode() || !S.script.length) return;
+  const lines = lineTimes(), total = lines.reduce((a, l) => a + l.dur, 0);
+  if (S.scenes.length && !(S.scenesAuto && Math.abs(S.scenesTotal - total) > 0.05)) return;
+  const old = S.scenes; S.scenes = suggestScenes(total, lines); S.scenesTotal = total; S.scenesAuto = true;
+  S.scenes.forEach((sc, j) => { if (old[j]) { sc.clip = old[j].clip; sc.start = old[j].start; } });
+  if (S.clips.length && S.scenes.some(sc => sc.clip == null)) assignByOrder(true);
+}
+// thông tin cho cảnh j: lời đang nói và cảnh gợi ý (lấy từ câu ở giữa cảnh)
+function sceneInfo(seg, lines) {
+  const a = seg.start, b = seg.start + seg.dur, mid = (a + b) / 2;
+  const on = lines.filter(l => l.start < b - 0.05 && l.start + l.dur > a + 0.05);
+  const ml = lines.find(l => mid < l.start + l.dur) || lines[lines.length - 1];
+  return { words: on.map(l => l.text).join(' / '), desc: ml ? S.script[ml.i].scene : '', line: ml?.i };
+}
+function shotItems() {
+  if (!sceneMode()) return S.script.map((l, i) => ({ tag: SECTIONS[l.section], desc: l.scene, dur: lineDur(i), words: stripTags(l.text) }));
+  ensureScenes(); const { segs, lines } = buildTimeline();
+  return segs.map(sg => { const inf = sceneInfo(sg, lines); return { tag: `${fmt(sg.start)}`, desc: inf.desc, dur: sg.dur, words: inf.words }; });
+}
 function renderShots() {
-  $('#shotList').innerHTML = S.script.map((l, i) => `<li><span class="tag">${SECTIONS[l.section]}</span> ${esc(l.scene)} <span class="hint">(~${lineDur(i).toFixed(1)}s)</span></li>`).join('');
+  $('#shotList').innerHTML = shotItems().map(x => `<li><span class="tag">${esc(x.tag)}</span> ${esc(x.desc)} <span class="hint">(~${x.dur.toFixed(1)}s)</span>${sceneMode() ? `<div class="hint">lời: ${esc(x.words)}</div>` : ''}</li>`).join('');
 }
 $('#btnCopyShots').onclick = async () => {
-  const txt = S.script.map((l, i) => `${i + 1}. ${l.scene} (~${Math.ceil(lineDur(i))}s) — lời: ${l.text}`).join('\n');
+  const txt = shotItems().map((x, i) => `${i + 1}. ${x.desc} (~${Math.ceil(x.dur)}s) — lời: ${x.words}`).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Đã copy danh sách cảnh'); } catch { toast('Không copy được'); }
 };
 // iPhone (Safari) không tải dữ liệu video khi chưa phát: phải gắn vào trang, tắt tiếng, phát thử rồi dừng,
@@ -503,7 +660,7 @@ $('#clipFiles').onchange = async e => {
     } catch (er) { errs.push(`${f.name}: ${er.message}`); }
   }
   st.textContent = files.length ? `Đã thêm ${files.length - errs.length}/${files.length} clip.` + (errs.length ? ' Lỗi: ' + errs.join('; ') : '') : '';
-  e.target.value = ''; renderClips(); updateQualityHint(); if (!S.assign.some(x => x != null)) assignByOrder(); renderAssign();
+  e.target.value = ''; renderClips(); updateQualityHint(); ensureScenes(); if (!S.assign.some(x => x != null)) assignByOrder(); else assignByOrder(true); renderAssign();
 };
 function renderClips() {
   $('#clipGrid').innerHTML = S.clips.map((c, i) => `<div class="clip"><b>${i + 1}</b><img src="${c.thumbs[1]}"><div>${c.dur.toFixed(1)}s</div>
@@ -511,16 +668,28 @@ function renderClips() {
 }
 $('#clipGrid').addEventListener('click', e => {
   const i = e.target.dataset.del; if (i == null) return;
-  S.clips.splice(+i, 1); S.clipStart = []; S.assign = S.assign.map(a => a == null ? null : a == +i ? null : a > +i ? a - 1 : a); renderClips(); renderAssign();
+  S.clips.splice(+i, 1); S.clipStart = []; S.assign = S.assign.map(a => a == null ? null : a == +i ? null : a > +i ? a - 1 : a);
+  S.scenes.forEach(sc => { sc.start = null; if (sc.clip != null) sc.clip = sc.clip == +i ? null : sc.clip > +i ? sc.clip - 1 : sc.clip; });
+  renderClips(); renderAssign();
 });
-function assignByOrder() {
-  const n = S.script.length, m = S.clips.length; if (!m) return;
-  // đủ clip: 1 clip/câu; thiếu clip: chia đều các câu liên tiếp cho từng clip
-  S.assign = S.script.map((_, i) => m >= n ? i : Math.floor(i * m / n));
+// mỗi "đoạn" là 1 cảnh (chế độ cảnh) hoặc 1 câu (chế độ câu)
+const unitCount = () => sceneMode() ? S.scenes.length : S.script.length;
+const unitClip = i => Math.min(S.clips.length - 1, Math.max(0, (sceneMode() ? S.scenes[i]?.clip : S.assign[i]) ?? 0));
+function setUnitClip(i, k) { if (sceneMode()) { S.scenes[i].clip = k; S.scenes[i].start = null; } else { S.assign[i] = k; S.clipStart[i] = null; } }
+function setUnitStart(i, t) { if (sceneMode()) S.scenes[i].start = t; else S.clipStart[i] = t; }
+function assignByOrder(onlyEmpty) {
+  const m = S.clips.length; if (!m) return;
+  // đủ clip: mỗi đoạn 1 clip; thiếu clip: chia đều các đoạn liên tiếp cho từng clip
+  const n = S.script.length; S.assign = S.script.map((_, i) => m >= n ? i : Math.floor(i * m / n));
+  const ns = S.scenes.length; S.scenes.forEach((sc, j) => { if (onlyEmpty && sc.clip != null) return; sc.clip = j % m; sc.start = null; });   // thiếu clip thì xoay vòng để cảnh nào cũng đổi hình
 }
-$('#btnAssignOrder').onclick = () => { if (!S.clips.length) return toast('Chọn clip trước'); assignByOrder(); S.clipStart = []; renderAssign(); };
+$('#btnAssignOrder').onclick = () => { if (!S.clips.length) return toast('Chọn clip trước'); ensureScenes(); assignByOrder(); S.clipStart = []; renderAssign(); };
+$('#cutMode').onchange = e => { S.settings.cutMode = e.target.value; save(); ensureScenes(); renderShots(); renderAssign(); };
+$('#sceneLen').onchange = e => { S.settings.sceneLen = +e.target.value; save(); S.scenesAuto = true; S.scenesTotal = -1; ensureScenes(); renderShots(); renderAssign(); };
+$('#btnResplit').onclick = () => { S.scenesAuto = true; S.scenesTotal = -1; ensureScenes(); renderShots(); renderAssign(); toast(`Đã chia ${S.scenes.length} cảnh`); };
 $('#btnAssignAI').onclick = async () => {
   if (!S.clips.length || !S.script.length) return toast('Cần có lời (bước 2) và clip');
+  ensureScenes(); const { segs, lines } = buildTimeline(), sm = sceneMode();
   const b = $('#btnAssignAI'); b.disabled = true; b.textContent = 'AI đang xem clip...';
   try {
     const content = [];
@@ -528,40 +697,47 @@ $('#btnAssignAI').onclick = async () => {
       content.push({ type: 'text', text: `Clip ${i + 1} (dài ${c.dur.toFixed(1)}s), 3 khung hình:` });
       c.thumbs.forEach(t => content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: t.split(',')[1] } }));
     });
-    content.push({ type: 'text', text: `Đây là kịch bản video TikTok, mỗi câu có "cảnh cần có":
-${S.script.map((l, i) => `Câu ${i + 1} (~${lineDur(i).toFixed(1)}s): cảnh: ${l.scene} | lời: ${l.text}`).join('\n')}
-
-Chọn clip phù hợp nhất cho từng câu. Một clip có thể dùng cho nhiều câu, ưu tiên mỗi clip dùng ít lần và câu liền nhau thì có thể dùng chung clip.
-Chỉ trả về JSON là mảng số thứ tự clip (bắt đầu từ 1), dài đúng ${S.script.length} phần tử, ví dụ [1,2,2,3].` });
+    const unit = sm ? 'cảnh' : 'câu', n = segs.length;
+    content.push({ type: 'text', text: sm ? `Đây là các cảnh của video TikTok (cắt cảnh theo nhịp, có thể đổi cảnh giữa câu):
+${segs.map((sg, j) => { const inf = sceneInfo(sg, lines); return `Cảnh ${j + 1} (${fmt(sg.start)}, dài ${sg.dur.toFixed(1)}s): cảnh gợi ý: ${inf.desc} | lời đang nói: ${inf.words}`; }).join('\n')}`
+      : `Đây là kịch bản video TikTok, mỗi câu có "cảnh cần có":
+${S.script.map((l, i) => `Câu ${i + 1} (~${lineDur(i).toFixed(1)}s): cảnh: ${l.scene} | lời: ${l.text}`).join('\n')}` });
+    content.push({ type: 'text', text: `Chọn clip phù hợp nhất cho từng ${unit}. Một clip có thể dùng cho nhiều ${unit}, ưu tiên đa dạng, hai ${unit} liền nhau nên khác clip để video có nhịp.
+Chỉ trả về JSON là mảng số thứ tự clip (bắt đầu từ 1), dài đúng ${n} phần tử, ví dụ [1,2,2,3].` });
     const txt = await claude(content, 2000);
     const arr = JSON.parse(txt.match(/\[[\d,\s]*\]/)[0]);
-    S.assign = S.script.map((_, i) => { const k = (arr[i] ?? arr[arr.length - 1]) - 1; return k >= 0 && k < S.clips.length ? k : 0; }); S.clipStart = [];
+    for (let i = 0; i < n; i++) { const k = (arr[i] ?? arr[arr.length - 1]) - 1; setUnitClip(i, k >= 0 && k < S.clips.length ? k : 0); }
+    if (!sm) S.clipStart = [];
     renderAssign(); toast('AI đã xếp clip');
   } catch (e) { toast('Lỗi: ' + e.message, 7000); }
   b.disabled = false; b.textContent = 'AI xem clip rồi tự xếp (cần Claude key)';
 };
 function renderAssign() {
-  if (!S.clips.length || !S.script.length) { $('#assignTable').innerHTML = ''; return; }
-  const { segs } = buildTimeline();
-  $('#assignTable').innerHTML = `<p class="hint">Câu ngắn hơn clip: tool chỉ lấy một đoạn đúng bằng độ dài câu. Kéo thanh "Lấy từ giây" để chọn đoạn đẹp nhất.</p>
-  <table><tr><th>Câu</th><th>Clip & đoạn dùng</th><th></th></tr>${S.script.map((l, i) => {
-    const c = S.clips[S.assign[i] ?? 0], sg = segs[i], d = lineDur(i), max = Math.max(0, c.dur - 0.1);
-    const end = Math.min(c.dur, sg.clipStart + d), short = c.dur - sg.clipStart < d - 0.05;
+  const box = $('#assignTable'); $('#sceneOpts').classList.toggle('hidden', !sceneMode());
+  if (!S.clips.length || !S.script.length) { box.innerHTML = ''; return; }
+  ensureScenes();
+  const { segs, lines } = buildTimeline(), sm = sceneMode();
+  box.innerHTML = `<p class="hint">${sm ? `Video được chia thành ${segs.length} cảnh, đổi cảnh theo nhịp riêng (có thể đổi giữa câu). Sửa số giây để cảnh dài/ngắn hơn, ✂ để tách đôi một cảnh.` : 'Câu ngắn hơn clip: tool chỉ lấy một đoạn đúng bằng độ dài câu.'} Kéo thanh "Lấy từ giây" để chọn đoạn đẹp nhất.</p>
+  <table><tr><th>${sm ? 'Cảnh' : 'Câu'}</th><th>Clip & đoạn dùng</th><th></th></tr>${segs.map((sg, i) => {
+    const c = S.clips[sg.clip], d = sg.dur, max = Math.max(0, c.dur - 0.1);
+    const end = Math.min(c.dur, sg.clipStart + d * sg.vrate), short = c.dur - sg.clipStart < d - 0.05;
+    const manual = sm ? S.scenes[i].start != null : S.clipStart[i] != null, inf = sm ? sceneInfo(sg, lines) : null, last = i === segs.length - 1;
     return `<tr data-i="${i}">
-    <td>${i + 1}<br><span class="hint">${d.toFixed(1)}s</span></td>
-    <td><select data-k="clip">${S.clips.map((x, k) => `<option value="${k}" ${S.assign[i] === k ? 'selected' : ''}>Clip ${k + 1} (${x.dur.toFixed(1)}s)</option>`).join('')}</select>
-      <div class="hint">${esc(l.scene)}</div>
-      <label>Lấy từ giây <b>${sg.clipStart.toFixed(1)}</b> → ${end.toFixed(1)}s ${S.clipStart[i] == null ? '<span class="tag">tự động</span>' : ''}
+    <td>${i + 1}<br>${sm ? `<span class="hint">${fmt(sg.start)}</span><br>${last ? `<span class="hint">${d.toFixed(1)}s<br>(đến hết)</span>` : `<input class="dur" type="number" data-k="dur" min="0.5" step="0.1" value="${d.toFixed(1)}">s`}` : `<span class="hint">${d.toFixed(1)}s</span>`}</td>
+    <td><select data-k="clip">${S.clips.map((x, k) => `<option value="${k}" ${sg.clip === k ? 'selected' : ''}>Clip ${k + 1} (${x.dur.toFixed(1)}s)</option>`).join('')}</select>
+      <div class="hint">${esc(sm ? inf.desc : S.script[i].scene)}</div>
+      ${sm ? `<div class="hint">🗣 ${esc(inf.words)}</div>` : ''}
+      <label>Lấy từ giây <b>${sg.clipStart.toFixed(1)}</b> → ${end.toFixed(1)}s ${manual ? '' : '<span class="tag">tự động</span>'}
         <input type="range" data-k="start" min="0" max="${max.toFixed(1)}" step="0.1" value="${sg.clipStart.toFixed(1)}"></label>
-      <button class="sm" data-k="trim">🔍 Chỉnh thời gian (màn hình lớn)</button>
-      ${short ? `<div class="hint">⚠️ Clip ngắn hơn câu ${(d - (c.dur - sg.clipStart)).toFixed(1)}s, sẽ ${$('#shortMode').value === 'slow' ? 'làm chậm clip' : 'lặp lại từ đầu clip'}.</div>` : ''}</td>
+      <div class="row" style="margin:4px 0 0"><button class="sm" data-k="trim">🔍 Chỉnh thời gian</button>${sm ? `${d >= 1.6 ? '<button class="sm ghost" data-k="split">✂ Tách đôi</button>' : ''}${segs.length > 1 ? '<button class="sm ghost" data-k="del">Gộp vào cảnh trước</button>' : ''}` : ''}</div>
+      ${short ? `<div class="hint">⚠️ Clip ngắn hơn ${sm ? 'cảnh' : 'câu'} ${(d - (c.dur - sg.clipStart)).toFixed(1)}s, sẽ ${$('#shortMode').value === 'slow' ? 'làm chậm clip' : 'lặp lại từ đầu clip'}.</div>` : ''}</td>
     <td><canvas data-k="thumb" width="54" height="96" style="border-radius:6px;background:#000"></canvas></td></tr>`;
   }).join('')}</table>`;
-  $('#assignTable').querySelectorAll('tr[data-i]').forEach(tr => drawThumb(+tr.dataset.i, segs[+tr.dataset.i].clipStart));
+  box.querySelectorAll('tr[data-i]').forEach(tr => drawThumb(+tr.dataset.i, segs[+tr.dataset.i].clipStart));
 }
 const thumbVids = {};
 async function drawThumb(i, t) {
-  const c = S.clips[S.assign[i] ?? 0], cv = $(`#assignTable tr[data-i="${i}"] canvas`); if (!c || !cv) return;
+  const c = S.clips[unitClip(i)], cv = $(`#assignTable tr[data-i="${i}"] canvas`); if (!c || !cv) return;
   const v = await (thumbVids[c.url] ||= loadVideo(c.url));
   await (v._q = (v._q || Promise.resolve()).then(async () => {
     await seek(v, Math.min(t, v.duration - 0.05));
@@ -571,8 +747,9 @@ async function drawThumb(i, t) {
 }
 $('#assignTable').addEventListener('change', e => {
   const tr = e.target.closest('tr'); if (!tr) return; const i = +tr.dataset.i;
-  if (e.target.dataset.k === 'clip') { S.assign[i] = +e.target.value; S.clipStart[i] = null; }
-  if (e.target.dataset.k === 'start') S.clipStart[i] = +e.target.value;
+  if (e.target.dataset.k === 'clip') setUnitClip(i, +e.target.value);
+  if (e.target.dataset.k === 'start') setUnitStart(i, +e.target.value);
+  if (e.target.dataset.k === 'dur') { S.scenes[i].dur = Math.max(0.5, +e.target.value || 0.5); S.scenesAuto = false; renderShots(); }
   renderAssign();
 });
 $('#assignTable').addEventListener('input', e => {
@@ -581,15 +758,23 @@ $('#assignTable').addEventListener('input', e => {
   drawThumb(i, +e.target.value);
 });
 $('#shortMode').onchange = () => renderAssign();
-$('#assignTable').addEventListener('click', e => { if (e.target.dataset.k === 'trim') openTrim(+e.target.closest('tr').dataset.i); });
+$('#assignTable').addEventListener('click', e => {
+  const k = e.target.dataset.k; if (!['trim', 'split', 'del'].includes(k)) return;
+  const i = +e.target.closest('tr').dataset.i;
+  if (k === 'trim') return openTrim(i);
+  const seg = buildTimeline().segs[i];
+  if (k === 'split') { const h = +(seg.dur / 2).toFixed(2); S.scenes.splice(i, 1, { ...S.scenes[i], dur: h }, { dur: +(seg.dur - h).toFixed(2), clip: S.scenes[i].clip, start: null }); }
+  if (k === 'del') { const j = i > 0 ? i - 1 : 0, o = i > 0 ? i : 1; S.scenes[j].dur = +(buildTimeline().segs[j].dur + buildTimeline().segs[o].dur).toFixed(2); S.scenes.splice(o, 1); }
+  S.scenesAuto = false; renderShots(); renderAssign();
+});
 
 /* màn hình lớn chọn đoạn clip: kéo mốc, xem thử đúng đoạn sẽ dùng */
 const trim = { i: -1, start: 0, dur: 0, rate: 1, loop: true, raf: 0 };
 function openTrim(i) {
-  const seg = buildTimeline().segs[i], c = S.clips[seg.clip], v = $('#trimVideo');
+  const { segs, lines } = buildTimeline(), seg = segs[i], c = S.clips[seg.clip], v = $('#trimVideo');
   Object.assign(trim, { i, start: seg.clipStart, dur: seg.dur * seg.vrate, rate: seg.vrate, max: Math.max(0, c.dur - 0.1) });
-  $('#trimTitle').textContent = `Câu ${i + 1} · cần ${seg.dur.toFixed(1)}s · Clip ${seg.clip + 1} (${c.dur.toFixed(1)}s)`;
-  $('#trimText').textContent = stripTags(S.script[i].text);
+  $('#trimTitle').textContent = `${sceneMode() ? 'Cảnh' : 'Câu'} ${i + 1} · cần ${seg.dur.toFixed(1)}s · Clip ${seg.clip + 1} (${c.dur.toFixed(1)}s)`;
+  $('#trimText').textContent = sceneMode() ? sceneInfo(seg, lines).words : stripTags(S.script[i].text);
   const r = $('#trimRange'); r.max = trim.max.toFixed(1); r.value = trim.start.toFixed(1);
   v.src = c.url; v.muted = true; $('#trimMute').textContent = '🔇';
   v.onloadedmetadata = () => { v.currentTime = trim.start; };
@@ -623,7 +808,7 @@ function trimPlay() {
 }
 function closeTrim(saveIt) {
   trimStop(); $('#trimModal').classList.add('hidden'); document.body.style.overflow = '';
-  if (saveIt) { S.clipStart[trim.i] = trim.start; renderAssign(); toast(`Câu ${trim.i + 1}: lấy từ giây ${trim.start.toFixed(1)}`); }
+  if (saveIt) { setUnitStart(trim.i, trim.start); renderAssign(); toast(`${sceneMode() ? 'Cảnh' : 'Câu'} ${trim.i + 1}: lấy từ giây ${trim.start.toFixed(1)}`); }
   $('#trimVideo').removeAttribute('src'); $('#trimVideo').load();
 }
 $('#trimRange').addEventListener('input', e => trimSet(+e.target.value));
@@ -642,20 +827,31 @@ $('#trimModal').addEventListener('click', e => {
 $('#musicFile').onchange = e => { S.music = e.target.files[0] || null; };
 
 function buildTimeline() {
+  const lines = lineTimes(), total = lines.reduce((a, l) => a + l.dur, 0);
+  let units;
+  if (sceneMode()) {
+    units = []; let t = 0;
+    S.scenes.forEach((sc, j) => {
+      if (t >= total - 0.05) return;
+      const d = j === S.scenes.length - 1 ? total - t : Math.min(sc.dur, total - t);
+      units.push({ dur: d, clip: unitClip(j), manual: sc.start }); t += d;
+    });
+    if (units.length && t < total - 0.01) units[units.length - 1].dur += total - t;
+  } else units = S.script.map((_, i) => ({ dur: lineDur(i), clip: unitClip(i), manual: S.clipStart[i] }));
   const segs = []; let t = 0; const used = {};
-  S.script.forEach((l, i) => {
-    const d = lineDur(i), c = S.assign[i] ?? 0;
-    // câu liền nhau dùng chung clip thì chạy tiếp, không quay lại đầu clip
-    const prevSame = i > 0 && (S.assign[i - 1] ?? 0) === c, manual = S.clipStart[i] != null;
-    const clipDur = S.clips[c].dur;
-    const start = manual ? S.clipStart[i] : (used[c] || 0) % Math.max(0.1, clipDur - 0.1);
-    // clip còn lại ngắn hơn câu: lặp lại (mặc định) hoặc làm chậm cho vừa (chậm nhất 0.5x)
+  units.forEach((u, i) => {
+    const d = u.dur, c = u.clip;
+    // đoạn liền nhau dùng chung clip thì chạy tiếp, không quay lại đầu clip
+    const prevSame = i > 0 && units[i - 1].clip === c, manual = u.manual != null;
+    const clipDur = S.clips[c]?.dur || 1;
+    const start = manual ? u.manual : (used[c] || 0) % Math.max(0.1, clipDur - 0.1);
+    // clip còn lại ngắn hơn đoạn: lặp lại (mặc định) hoặc làm chậm cho vừa (chậm nhất 0.5x)
     const left = clipDur - start, slow = $('#shortMode')?.value === 'slow' && left < d;
     const vrate = slow ? Math.max(0.5, left / d) : 1;
-    segs.push({ i, start: t, dur: d, clip: c, clipStart: start, vrate, jump: manual || !prevSame, text: stripTags(l.text) });
+    segs.push({ i, start: t, dur: d, clip: c, clipStart: start, vrate, jump: manual || !prevSame });
     used[c] = start + d * vrate; t += d;
   });
-  return { segs, total: t };
+  return { segs, lines, total };
 }
 // bitrate theo độ phân giải x chất lượng (Mbps)
 const BITRATE = { 720: { std: 4, high: 8, max: 12 }, 1080: { std: 8, high: 14, max: 20 } };
@@ -720,7 +916,7 @@ async function runTimeline(record) {
     const res = +$('#resolution').value, W = res, H = Math.round(res * 16 / 9);
     const cv = $('#canvas'); cv.width = W; cv.height = H; cv.classList.remove('hidden');
     const ctx = cv.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    const { segs, total } = buildTimeline();
+    ensureScenes(); const { segs, lines, total } = buildTimeline();
 
     // âm thanh
     // xem trước: phát ra loa; xuất: thu vào luồng ghi hình
@@ -743,26 +939,29 @@ async function runTimeline(record) {
     const t0 = ac.currentTime + 0.15;
     if (musicBuf) { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = musicBuf; n.loop = true; g.gain.value = +$('#musicVol').value; n.connect(g).connect(dest); n.start(t0); n.stop(t0 + total + 0.3); music.push(n); }
 
-    let cur = -1, active = null;
+    let cur = -1, curL = -1, active = null;
     const subs = $('#showSubs').checked;
     await new Promise(resolve => {
       const tick = async () => {
         const t = ac.currentTime - t0;
         if (t >= total || stopped) return resolve();
+        const kl = Math.max(0, lines.findIndex(l => t < l.start + l.dur));
+        if (kl !== curL) {   // giọng đọc chạy theo câu, độc lập với việc đổi cảnh
+          curL = kl; const va = voiceEls[lines[kl].i]; if (va) { va._live = true; va.currentTime = 0; va.playbackRate = voiceRate(lines[kl].i); va.play().catch(() => { }); }
+        }
         const k = Math.max(0, segs.findIndex(s => t < s.start + s.dur));
         if (k !== cur) {
           cur = k; const s = segs[k], v = vids[s.clip];
-          const va = voiceEls[s.i]; if (va) { va._live = true; va.currentTime = 0; va.playbackRate = voiceRate(s.i); va.play().catch(() => { }); }
           const continuing = active === v && !s.jump;
           if (!continuing) { if (active && active !== v) active.pause(); v._live = true; v.currentTime = s.clipStart; v.play().catch(() => { }); active = v; }
           else if (v.paused) v.play().catch(() => { });
           v.playbackRate = s.vrate;
           // chuẩn bị trước clip của câu tiếp theo
           const nx = segs[k + 1]; if (nx && nx.clip !== s.clip) vids[nx.clip].currentTime = nx.clipStart;
-          setStatus(`${record ? 'Đang xuất' : 'Đang xem trước'}... câu ${k + 1}/${segs.length} <progress value="${t}" max="${total}"></progress>`);
+          setStatus(`${record ? 'Đang xuất' : 'Đang xem trước'}... ${sceneMode() ? 'cảnh' : 'câu'} ${k + 1}/${segs.length} <progress value="${t}" max="${total}"></progress>`);
         }
         if (active && active.readyState >= 2) drawCover(ctx, active, W, H);
-        if (subs) drawSub(ctx, segs[cur].text, W, H);
+        if (subs) drawSub(ctx, lines[curL].text, W, H);
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -794,7 +993,8 @@ $('#btnReset').onclick = () => {
   urls.forEach(u => { try { URL.revokeObjectURL(u); } catch { } });
   Object.values(thumbVids).forEach(p => p.then(v => v.remove?.()).catch(() => { }));
   Object.keys(thumbVids).forEach(k => delete thumbVids[k]);
-  Object.assign(S, { srcFile: null, srcDur: 0, transcript: [], script: [], voices: [], clips: [], assign: [], clipStart: [], music: null });
+  Object.assign(S, { srcFile: null, srcDur: 0, transcript: [], script: [], voices: [], clips: [], assign: [], clipStart: [], music: null, srcCuts: [], scenes: [], scenesAuto: true, scenesTotal: 0 });
+  $('#srcCutInfo').textContent = '';
   const v = $('#srcPreview'); v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hidden');
   ['#srcVideo', '#clipFiles', '#musicFile'].forEach(id => { const el = $(id); if (el) el.value = ''; });
   ['#manualText', '#productName', '#productNote', '#pasteJson'].forEach(id => { const el = $(id); if (el) el.value = ''; });
@@ -871,7 +1071,7 @@ function initCloud() {
 $('#syncKeys').onchange = e => { S.settings.syncKeys = e.target.checked; save(); };
 
 /* ---------- khởi động ---------- */
-function renderAll() { renderSrc(); renderScript(); renderVoices(); ttsCostHint(); renderShots(); renderClips(); renderAssign(); }
+function renderAll() { renderCutInfo(); renderSrc(); renderScript(); renderVoices(); ttsCostHint(); renderShots(); renderClips(); renderAssign(); }
 load(); applySettings();
 renderAll(); updateQualityHint(); initCloud(); refreshCredits();
 window.__S = S; // để kiểm tra
