@@ -53,7 +53,44 @@ const stripTags = t => String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g
 function estDur(text) { return Math.max(1.5, stripTags(text).length / 14); }
 const EFFECTS = [['excited', 'hào hứng'], ['happy', 'vui vẻ'], ['laughs', 'cười'], ['chuckles', 'cười khúc khích'], ['surprised', 'ngạc nhiên'],
   ['curious', 'tò mò'], ['whispers', 'thì thầm'], ['shouts', 'hét to'], ['sighs', 'thở dài'], ['sarcastic', 'mỉa mai'], ['mischievously', 'tinh nghịch'], ['pause', 'ngừng một chút']];
-function lineDur(i) { return S.voiceMode === 'voiceNone' || !S.voices[i] ? estDur(S.script[i]?.text) : S.voices[i].dur + 0.15; }
+const useVoice = i => S.voiceMode !== 'voiceNone' && S.voices[i];
+function lineDur(i) { return useVoice(i) ? S.voices[i].dur / voiceRate(i) + 0.08 : estDur(S.script[i]?.text); }
+// tốc độ đọc của từng câu: tốc độ chung, và nếu bật "khớp video gốc" thì tăng thêm cho vừa thời lượng lời gốc (tối đa x2)
+function voiceRate(i) {
+  const g = +($('#spGlobal')?.value || 1), v = S.voices[i];
+  if (!v || !$('#spMatch')?.checked || !S.transcript.length) return g;
+  let need;
+  if (S.transcript.length === S.script.length) {           // giữ nguyên lời: khớp từng câu
+    const o = S.transcript[i]; need = v.dur / Math.max(0.3, o.end - o.start);
+  } else {                                                  // viết lại: khớp tổng thời lượng
+    const tot = S.script.reduce((a, _, k) => a + (S.voices[k]?.dur || estDur(S.script[k].text)), 0);
+    const orig = S.transcript[S.transcript.length - 1].end - S.transcript[0].start;
+    need = tot / Math.max(1, orig);
+  }
+  return Math.min(2, Math.max(g, need));
+}
+// cắt khoảng lặng đầu/cuối, trả về WAV
+function encodeWav(buf) {
+  const ch = buf.numberOfChannels, len = buf.length, sr = buf.sampleRate, out = new DataView(new ArrayBuffer(44 + len * ch * 2));
+  const ws = (o, t) => [...t].forEach((c, k) => out.setUint8(o + k, c.charCodeAt(0)));
+  ws(0, 'RIFF'); out.setUint32(4, 36 + len * ch * 2, true); ws(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+  out.setUint16(22, ch, true); out.setUint32(24, sr, true); out.setUint32(28, sr * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
+  ws(36, 'data'); out.setUint32(40, len * ch * 2, true);
+  const data = [...Array(ch)].map((_, c) => buf.getChannelData(c)); let o = 44;
+  for (let k = 0; k < len; k++) for (let c = 0; c < ch; c++) { const x = Math.max(-1, Math.min(1, data[c][k])); out.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+  return new Blob([out], { type: 'audio/wav' });
+}
+async function makeVoice(raw) {
+  const ac = audioCtx(), buf = await ac.decodeAudioData(await raw.arrayBuffer());
+  if (!$('#spTrim')?.checked) return { raw, blob: raw, url: URL.createObjectURL(raw), dur: buf.duration };
+  const d = buf.getChannelData(0), sr = buf.sampleRate, th = 0.02, pad = Math.round(0.04 * sr);
+  let a = 0, b = d.length - 1; while (a < b && Math.abs(d[a]) < th) a++; while (b > a && Math.abs(d[b]) < th) b--;
+  a = Math.max(0, a - pad); b = Math.min(d.length, b + pad);
+  if (b - a < sr * 0.2) { a = 0; b = d.length; }
+  const nb = ac.createBuffer(buf.numberOfChannels, b - a, sr);
+  for (let c = 0; c < buf.numberOfChannels; c++) nb.copyToChannel(buf.getChannelData(c).slice(a, b), c);
+  const blob = encodeWav(nb); return { raw, blob, url: URL.createObjectURL(blob), dur: nb.duration };
+}
 
 /* ---------- tabs ---------- */
 document.querySelectorAll('.tabs').forEach(g => g.addEventListener('click', e => {
@@ -282,12 +319,21 @@ function renderVoices() {
   const rec = S.voiceMode === 'voiceRec', el = S.voiceMode === 'voiceEleven';
   $('#voiceTable').innerHTML = S.script.map((l, i) => {
     const v = S.voices[i];
-    return `<div class="line" data-i="${i}"><div class="meta">Câu ${i + 1} · ${v ? 'giọng ' + v.dur.toFixed(1) + 's' : 'ước tính ' + estDur(l.text).toFixed(1) + 's'}
+    const r = v ? voiceRate(i) : 1, o = S.transcript.length === S.script.length ? S.transcript[i] : null;
+    const info = v ? `giọng ${v.dur.toFixed(1)}s${r !== 1 ? ` → ${(v.dur / r).toFixed(1)}s (x${r.toFixed(2)})` : ''}` : 'ước tính ' + estDur(l.text).toFixed(1) + 's';
+    return `<div class="line" data-i="${i}"><div class="meta">Câu ${i + 1} · ${info}${o ? ` · gốc ${(o.end - o.start).toFixed(1)}s` : ''}
       ${rec ? `<button class="sm" data-act="rec">${recState.i === i ? '⏹ Dừng' : '🎙 Thu'}</button>` : ''}
       ${el ? `<button class="sm ghost" data-act="tts">🔊 Đọc câu này</button>` : ''}</div>
-      <div>${esc(l.text)}</div>${v && S.voiceMode !== 'voiceNone' ? `<audio controls src="${v.url}" style="width:100%;height:34px"></audio>` : ''}</div>`;
+      <div>${esc(l.text)}</div>${v && S.voiceMode !== 'voiceNone' ? `<audio controls src="${v.url}" data-rate="${r}" style="width:100%;height:34px"></audio>` : ''}</div>`;
   }).join('');
+  $('#voiceTable').querySelectorAll('audio[data-rate]').forEach(a => { a.preservesPitch = a.webkitPreservesPitch = true; a.defaultPlaybackRate = a.playbackRate = +a.dataset.rate; });
 }
+$('#speedBox').addEventListener('input', async e => {
+  if (e.target.id === 'spGlobal') $('#spGlobalVal').textContent = 'x' + (+e.target.value).toFixed(2);
+  if (e.target.id === 'spTrim') for (let i = 0; i < S.voices.length; i++) if (S.voices[i]) S.voices[i] = await makeVoice(S.voices[i].raw);
+  S.settings.speed = { g: +$('#spGlobal').value, match: $('#spMatch').checked, trim: $('#spTrim').checked }; save();
+  renderVoices(); renderShots(); renderAssign();
+});
 const recState = { i: -1, rec: null };
 $('#voiceTable').addEventListener('click', async e => {
   const act = e.target.dataset.act; if (!act) return;
@@ -303,7 +349,7 @@ $('#voiceTable').addEventListener('click', async e => {
       rec.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
         const blob = new Blob(chunks, { type: rec.mimeType || 'audio/mp4' });
-        try { S.voices[i] = { blob, url: URL.createObjectURL(blob), dur: await blobDuration(blob) }; } catch (er) { toast('Không đọc được bản thu: ' + er.message); }
+        try { S.voices[i] = await makeVoice(blob); } catch (er) { toast('Không đọc được bản thu: ' + er.message); }
         recState.i = -1; recState.rec = null; renderVoices(); renderAssign();
       };
       rec.start(); recState.i = i; recState.rec = rec; renderVoices();
@@ -323,7 +369,7 @@ async function tts(i) {
   if (r.status === 400 || r.status === 422) r = await call({ stability: vs.stability, speed: vs.speed }); // model không nhận hết thông số thì gửi bớt
   if (!r.ok) throw new Error(r.status + ' ' + await r.text());
   const blob = await r.blob();
-  S.voices[i] = { blob, url: URL.createObjectURL(blob), dur: await blobDuration(blob) };
+  S.voices[i] = await makeVoice(blob);
 }
 function voiceSettings() {
   return { stability: +$('#vsStability').value, similarity_boost: +$('#vsSimilarity').value, style: +$('#vsStyle').value,
@@ -519,6 +565,11 @@ $('#btnRender').onclick = async () => {
   const ac = audioCtx(); await ac.resume();
   const keepClip = $('#keepClipAudio').checked;
   // mở khoá phát video trên iPhone (phải gọi ngay trong lúc bấm nút)
+  const voiceEls = S.script.map((_, i) => {
+    if (!useVoice(i)) return null;
+    const a = new Audio(S.voices[i].url); a.preload = 'auto'; a.preservesPitch = a.webkitPreservesPitch = true;
+    a.play().then(() => a.pause()).catch(() => { }); return a;
+  });
   const vids = S.clips.map(c => { const v = document.createElement('video'); v.src = c.url; v.playsInline = true; v.muted = !keepClip; v.loop = true; v.preload = 'auto'; v.play().then(() => v.pause()).catch(() => { }); return v; });
   try {
     setStatus('Đang chuẩn bị...');
@@ -530,7 +581,7 @@ $('#btnRender').onclick = async () => {
 
     // âm thanh
     const dest = ac.createMediaStreamDestination();
-    const voiceBufs = await Promise.all(S.script.map(async (_, i) => S.voiceMode !== 'voiceNone' && S.voices[i] ? ac.decodeAudioData(await S.voices[i].blob.arrayBuffer()) : null));
+    voiceEls.forEach((a, i) => { if (!a) return; a.pause(); a.currentTime = 0; ac.createMediaElementSource(a).connect(dest); });
     let musicBuf = null; if (S.music) musicBuf = await ac.decodeAudioData(await S.music.arrayBuffer());
     const clipGain = ac.createGain(); clipGain.gain.value = keepClip ? +$('#clipVol').value : 0; clipGain.connect(dest);
     if (keepClip) vids.forEach(v => { try { ac.createMediaElementSource(v).connect(clipGain); } catch { } });
@@ -543,7 +594,6 @@ $('#btnRender').onclick = async () => {
     await seek(vids[segs[0].clip], segs[0].clipStart); drawCover(ctx, vids[segs[0].clip], W, H);
     rec.start(500);
     const t0 = ac.currentTime + 0.15;
-    segs.forEach(s => { const b = voiceBufs[s.i]; if (b) { const n = ac.createBufferSource(); n.buffer = b; n.connect(dest); n.start(t0 + s.start); } });
     if (musicBuf) { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = musicBuf; n.loop = true; g.gain.value = +$('#musicVol').value; n.connect(g).connect(dest); n.start(t0); n.stop(t0 + total + 0.3); }
 
     let cur = -1, active = null;
@@ -555,6 +605,7 @@ $('#btnRender').onclick = async () => {
         const k = Math.max(0, segs.findIndex(s => t < s.start + s.dur));
         if (k !== cur) {
           cur = k; const s = segs[k], v = vids[s.clip];
+          const va = voiceEls[s.i]; if (va) { va.currentTime = 0; va.playbackRate = voiceRate(s.i); va.play().catch(() => { }); }
           const continuing = active === v && k > 0 && segs[k - 1].clip === s.clip;
           if (!continuing) { if (active) active.pause(); v.currentTime = s.clipStart; v.play().catch(() => { }); active = v; }
           // chuẩn bị trước clip của câu tiếp theo
@@ -568,7 +619,7 @@ $('#btnRender').onclick = async () => {
       requestAnimationFrame(tick);
     });
     await new Promise(r => setTimeout(r, 300));
-    rec.stop(); await done; vids.forEach(v => v.pause());
+    rec.stop(); await done; vids.forEach(v => v.pause()); voiceEls.forEach(a => a && a.pause());
     const type = (rec.mimeType || mime || 'video/webm').split(';')[0];
     const blob = new Blob(chunks, { type }); const url = URL.createObjectURL(blob);
     const ext = type.includes('mp4') ? 'mp4' : 'webm';
@@ -583,5 +634,7 @@ $('#btnRender').onclick = async () => {
 
 /* ---------- khởi động ---------- */
 function renderAll() { renderSrc(); renderScript(); renderVoices(); renderShots(); renderClips(); renderAssign(); }
-load(); loadVoiceUI(); renderAll();
+load(); loadVoiceUI();
+{ const sp = S.settings.speed || {}; $('#spGlobal').value = sp.g ?? 1; $('#spMatch').checked = sp.match ?? true; $('#spTrim').checked = sp.trim ?? true; $('#spGlobalVal').textContent = 'x' + (+$('#spGlobal').value).toFixed(2); }
+renderAll();
 window.__S = S; // để kiểm tra
