@@ -85,6 +85,12 @@
       <button id="btnUseJson">Dùng kết quả này</button>
     </details>
   </div>
+  <details id="fxCopyBox" class="hidden"><summary>🎭 Thêm hiệu ứng đọc + cảnh cần có bằng chat Claude (miễn phí)</summary>
+    <p class="hint">1. Bấm Copy prompt → 2. Dán vào chat Claude (claude.ai) → 3. Copy câu trả lời, dán vào ô dưới → 4. Bấm Dùng kết quả. Chữ của bạn giữ nguyên, chỉ thêm hiệu ứng và cảnh.</p>
+    <button id="btnCopyFx">📋 Copy prompt</button>
+    <textarea id="pasteFx" rows="5" placeholder="Dán câu trả lời của Claude vào đây"></textarea>
+    <button id="btnUseFx">Dùng kết quả</button>
+  </details>
   <div id="aiFxBox" class="hidden">
     <button id="btnAiFx" class="ghost">✨ Claude thêm hiệu ứng đọc + viết cảnh cần có (tốn phí)</button>
     <p class="hint">Claude xem khung hình video gốc (nếu đã chọn file ở bước 1) rồi chèn hiệu ứng đọc và viết "cảnh cần có" cho từng câu, giữ nguyên chữ. <span id="aiFxHint">Mỗi lần khoảng 1.500–2.500đ với Opus, chỉ chạy khi bạn bấm.</span></p>
@@ -136,6 +142,12 @@
     <p class="hint">Tăng tốc giữ nguyên độ trầm của giọng.</p>
   </div>
   <div id="voiceTable"></div>
+  <div id="voiceDl" class="hidden">
+    <h3 style="margin:14px 0 4px">⬇️ Tải giọng đọc về (để edit thêm ở app khác)</h3>
+    <div class="row"><button id="btnDlVoiceAll">Cả bài (1 file, đúng thời gian)</button><button id="btnDlVoiceZip" class="ghost">Từng câu (.zip)</button></div>
+    <p id="voiceDlHint" class="hint"></p>
+    <div id="voiceDlOut"></div>
+  </div>
 </section>
 
 <!-- BƯỚC 4 -->
