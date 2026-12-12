@@ -785,6 +785,26 @@ $('#btnPreview').onclick = () => runTimeline(false);
 $('#btnRender').onclick = () => runTimeline(true);
 $('#btnStopPreview').onclick = () => playing && playing.stop();
 
+/* ---------- làm lại từ đầu (giữ cài đặt, key) ---------- */
+$('#btnReset').onclick = () => {
+  if (!confirm('Làm lại từ đầu?\n\nSẽ xoá: video đối thủ, lời thoại, giọng đọc đã tạo, clip đã thêm, nhạc nền và video đã xuất.\nGiữ nguyên: API key, giọng đọc, tốc độ, chất lượng và các cài đặt khác.')) return;
+  if (playing) playing.stop();
+  const urls = [...S.voices.map(v => v?.url), ...S.clips.map(c => c?.url), $('#srcPreview').src].filter(u => u && u.startsWith('blob:'));
+  $('#output a[href^="blob:"]') && urls.push($('#output a').href);
+  urls.forEach(u => { try { URL.revokeObjectURL(u); } catch { } });
+  Object.values(thumbVids).forEach(p => p.then(v => v.remove?.()).catch(() => { }));
+  Object.keys(thumbVids).forEach(k => delete thumbVids[k]);
+  Object.assign(S, { srcFile: null, srcDur: 0, transcript: [], script: [], voices: [], clips: [], assign: [], clipStart: [], music: null });
+  const v = $('#srcPreview'); v.pause(); v.removeAttribute('src'); v.load(); v.classList.add('hidden');
+  ['#srcVideo', '#clipFiles', '#musicFile'].forEach(id => { const el = $(id); if (el) el.value = ''; });
+  ['#manualText', '#productName', '#productNote', '#pasteJson'].forEach(id => { const el = $(id); if (el) el.value = ''; });
+  ['#output', '#renderStatus', '#clipStatus'].forEach(id => { const el = $(id); if (el) el.innerHTML = ''; });
+  $('#canvas').classList.add('hidden');
+  save(); renderAll();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  toast('Đã xoá bài đang làm. Cài đặt và key vẫn giữ nguyên.');
+};
+
 
 /* ---------- credit ElevenLabs còn lại ---------- */
 async function refreshCredits() {

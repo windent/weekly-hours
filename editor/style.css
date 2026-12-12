@@ -54,3 +54,5 @@ a.back{color:#aaa;text-decoration:none;font-size:13px;white-space:nowrap}
 .trim-track{position:relative;height:8px;background:#2a2a33;border-radius:4px;margin:12px 0 2px}
 #trimBar{position:absolute;top:0;height:100%;background:#fe2c55;border-radius:4px;min-width:3px}
 #trimRange{height:32px}
+header button{white-space:nowrap}
+@media (max-width:480px){header .hide-sm{display:none}header button{padding:8px 11px}header h1{font-size:17px}}
