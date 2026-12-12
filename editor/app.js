@@ -457,28 +457,52 @@ $('#btnCopyShots').onclick = async () => {
   const txt = S.script.map((l, i) => `${i + 1}. ${l.scene} (~${Math.ceil(lineDur(i))}s) — lời: ${l.text}`).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Đã copy danh sách cảnh'); } catch { toast('Không copy được'); }
 };
+// iPhone (Safari) không tải dữ liệu video khi chưa phát: phải gắn vào trang, tắt tiếng, phát thử rồi dừng,
+// và mọi bước chờ đều có giới hạn thời gian để không bị treo.
 function loadVideo(url) {
   return new Promise((res, rej) => {
-    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
-    v.onloadeddata = () => res(v); v.onerror = () => rej(new Error('Không đọc được video'));
+    const v = document.createElement('video');
+    v.muted = v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
+    v.style.cssText = 'position:fixed;left:-10px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    document.body.appendChild(v);
+    let done = false; const ok = () => { if (!done) { done = true; res(v); } };
+    v.onloadedmetadata = () => { const p = v.play(); if (p) p.then(() => { v.pause(); ok(); }).catch(ok); else ok(); setTimeout(ok, 2500); };
+    v.onloadeddata = ok;
+    v.onerror = () => { if (!done) { done = true; v.remove(); rej(new Error('không đọc được video này (định dạng lạ?)')); } };
+    setTimeout(() => { if (!done) { done = true; if (v.duration > 0) res(v); else { v.remove(); rej(new Error('đọc video quá lâu')); } } }, 20000);
+    v.src = url; v.load();
   });
 }
-function seek(v, t) { return new Promise(res => { if (Math.abs(v.currentTime - t) < 0.01) return res(); v.onseeked = () => { v.onseeked = null; res(); }; v.currentTime = t; }); }
+function seek(v, t) {
+  return new Promise(res => {
+    if (Math.abs(v.currentTime - t) < 0.01) return res();
+    const to = setTimeout(() => { v.onseeked = null; res(); }, 3000);
+    v.onseeked = () => { clearTimeout(to); v.onseeked = null; res(); }; v.currentTime = t;
+  });
+}
+const BLANK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="16"><rect width="9" height="16" fill="#222"/><text x="4.5" y="10" font-size="6" text-anchor="middle" fill="#888">🎬</text></svg>');
 async function grabFrames(v, ratios, w = 240) {
   const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * v.videoHeight / v.videoWidth || w * 16 / 9);
   const out = [];
-  for (const r of ratios) { await seek(v, Math.min(v.duration - 0.05, v.duration * r)); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', 0.7)); }
+  for (const r of ratios) {
+    try { await seek(v, Math.max(0, Math.min(v.duration - 0.05, v.duration * r))); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); out.push(c.toDataURL('image/jpeg', 0.7)); }
+    catch { out.push(BLANK); }
+  }
   return out;
 }
 $('#clipFiles').onchange = async e => {
   const files = [...e.target.files].sort((a, b) => a.lastModified - b.lastModified || a.name.localeCompare(b.name));
-  toast('Đang đọc ' + files.length + ' clip...');
-  for (const f of files) {
+  const st = $('#clipStatus'), errs = [];
+  for (const [n, f] of files.entries()) {
+    st.textContent = `Đang đọc clip ${n + 1}/${files.length}...`;
     try {
       const url = URL.createObjectURL(f), v = await loadVideo(url);
       S.clips.push({ file: f, url, name: f.name, dur: v.duration, w: v.videoWidth, h: v.videoHeight, thumbs: await grabFrames(v, [0.2, 0.5, 0.8]) });
-    } catch (er) { toast(f.name + ': ' + er.message); }
+      v.pause(); v.removeAttribute('src'); v.load(); v.remove();   // giải phóng bộ nhớ (iPhone)
+      renderClips();
+    } catch (er) { errs.push(`${f.name}: ${er.message}`); }
   }
+  st.textContent = files.length ? `Đã thêm ${files.length - errs.length}/${files.length} clip.` + (errs.length ? ' Lỗi: ' + errs.join('; ') : '') : '';
   e.target.value = ''; renderClips(); updateQualityHint(); if (!S.assign.some(x => x != null)) assignByOrder(); renderAssign();
 };
 function renderClips() {
@@ -537,7 +561,7 @@ function renderAssign() {
 const thumbVids = {};
 async function drawThumb(i, t) {
   const c = S.clips[S.assign[i] ?? 0], cv = $(`#assignTable tr[data-i="${i}"] canvas`); if (!c || !cv) return;
-  const v = thumbVids[c.url] ||= await loadVideo(c.url);
+  const v = await (thumbVids[c.url] ||= loadVideo(c.url));
   await (v._q = (v._q || Promise.resolve()).then(async () => {
     await seek(v, Math.min(t, v.duration - 0.05));
     const s = Math.max(cv.width / v.videoWidth, cv.height / v.videoHeight), w = v.videoWidth * s, h = v.videoHeight * s;
@@ -632,7 +656,7 @@ async function runTimeline(record) {
     const a = new Audio(S.voices[i].url); a.preload = 'auto'; a.preservesPitch = a.webkitPreservesPitch = true;
     a.play().then(() => { if (!a._live) a.pause(); }).catch(() => { }); return a;
   });
-  const vids = S.clips.map(c => { const v = document.createElement('video'); v.src = c.url; v.playsInline = true; v.muted = !keepClip; v.loop = true; v.preload = 'auto'; v.play().then(() => { if (!v._live) v.pause(); }).catch(() => { }); return v; });
+  const vids = S.clips.map(c => { const v = document.createElement('video'); v.setAttribute('playsinline', ''); v.style.cssText = 'position:fixed;left:-10px;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(v); v.src = c.url; v.playsInline = true; v.muted = !keepClip; v.loop = true; v.preload = 'auto'; v.play().then(() => { if (!v._live) v.pause(); }).catch(() => { }); return v; });
   try {
     setStatus('Đang chuẩn bị...');
     await Promise.all(vids.map(v => v.readyState >= 2 ? 0 : new Promise(r => { v.onloadeddata = r; setTimeout(r, 5000); })));
@@ -698,7 +722,7 @@ async function runTimeline(record) {
       <p class="hint">Trên iPhone: mở video → nút Chia sẻ → Lưu video.</p>`;
     setStatus('✅ Xong, ' + total.toFixed(1) + ' giây'); cv.classList.add('hidden');
   } catch (e) { setStatus('❌ Lỗi: ' + esc(e.message)); console.error(e); }
-  finally { playing = null; btns.forEach(b => b.disabled = false); $('#btnStopPreview').classList.add('hidden'); }
+  finally { vids.forEach(v => { v.pause(); v.remove(); }); playing = null; btns.forEach(b => b.disabled = false); $('#btnStopPreview').classList.add('hidden'); }
 }
 $('#btnPreview').onclick = () => runTimeline(false);
 $('#btnRender').onclick = () => runTimeline(true);
