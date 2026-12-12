@@ -48,7 +48,7 @@
   <h2><span class="num">1</span> Video đối thủ → tách lời</h2>
   <label class="file">Chọn video đối thủ <input id="srcVideo" type="file" accept="video/*,audio/*"></label>
   <video id="srcPreview" class="preview hidden" controls playsinline></video>
-  <p id="srcCutInfo" class="hint"></p>
+  <p id="srcCutInfo" class="hint hidden"></p>
   <div class="tabs" data-group="stt">
     <button data-tab="sttManual" class="on">Dán lời thủ công</button>
     <button data-tab="sttEleven">Tách tự động (ElevenLabs)</button>
@@ -160,24 +160,24 @@
   <label class="file">Chọn các clip đã quay (chọn nhiều) <input id="clipFiles" type="file" accept="video/*" multiple></label>
   <p id="clipStatus" class="hint"></p>
   <div id="clipGrid" class="grid"></div>
-  <p id="quickInfo" class="hint"></p>
-  <button id="btnQuick" class="big">⚡ Ghép nhanh theo thứ tự & xem trước</button>
-  <details id="advAssign"><summary>Chỉnh chi tiết (không bắt buộc)</summary>
+  <p id="quickInfo" class="hint hidden"></p>
+  <button id="btnQuick" class="big hidden">⚡ Ghép nhanh theo thứ tự & xem trước</button>
+  <div id="advAssign">
   <div class="row">
-    <button id="btnAssignOrder">Xếp lại theo thứ tự quay</button>
+    <button id="btnAssignOrder">Xếp theo thứ tự quay</button>
     <button id="btnAssignAI" class="ghost hidden">AI xem clip rồi tự xếp (tốn phí Claude)</button>
   </div>
-  <label>Cách ghép clip
+  <label class="hidden">Cách ghép clip
     <select id="cutMode"><option value="scene">Nối clip theo thứ tự, đổi cảnh theo nhịp (như video mẫu)</option><option value="line">Mỗi câu một cảnh</option></select></label>
-  <div id="sceneOpts" class="row">
+  <div id="sceneOpts" class="row hidden">
     <label style="flex:1">Độ dài mỗi cảnh
       <select id="sceneLen"><option value="0">Theo nhịp video gốc (nếu đã chọn file ở bước 1)</option><option value="2">~2 giây</option><option value="3">~3 giây</option><option value="4">~4 giây</option><option value="5">~5 giây</option></select></label>
     <button id="btnResplit" class="ghost">Chia lại cảnh</button>
   </div>
-  <label>Clip ngắn hơn câu/cảnh thì
+  <label>Clip ngắn hơn câu thì
     <select id="shortMode"><option value="loop">Lặp lại từ đầu clip</option><option value="slow">Làm chậm clip cho vừa (chậm nhất 0.5x)</option></select></label>
   <div id="assignTable"></div>
-  </details>
+  </div>
 </section>
 
 <!-- BƯỚC 5 -->

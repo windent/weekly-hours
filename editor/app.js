@@ -139,7 +139,7 @@ $('#srcVideo').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   S.srcFile = f; const v = $('#srcPreview'); v.src = URL.createObjectURL(f); v.classList.remove('hidden');
   v.onloadedmetadata = () => { S.srcDur = v.duration; };
-  S.srcCuts = []; analyzeSrcCuts(f);
+  S.srcCuts = []; if (SCENES) analyzeSrcCuts(f);
 };
 
 /* phát hiện mốc đổi cảnh của video gốc: so khác biệt giữa các khung hình nhỏ */
@@ -658,7 +658,8 @@ $('#btnDlVoiceZip').onclick = async () => {
 
 /* ---------- BƯỚC 4: clip ---------- */
 /* hai cách ghép: "scene" = đổi cảnh theo nhịp riêng (có thể đổi giữa câu, như video mẫu); "line" = mỗi câu một cảnh */
-const sceneMode = () => (S.settings.cutMode || 'scene') === 'scene';
+const SCENES = false;   // chế độ đổi cảnh theo nhịp / ghép nhanh: tạm tắt theo yêu cầu, làm tiếp ở nhánh scenes-quick-wip
+const sceneMode = () => SCENES && (S.settings.cutMode || 'scene') === 'scene';
 function lineTimes() { let t = 0; return S.script.map((l, i) => { const d = lineDur(i), o = { i, start: t, dur: d, text: stripTags(l.text) }; t += d; return o; }); }
 function suggestScenes(total, lines) {
   const len = +(S.settings.sceneLen || 0);
