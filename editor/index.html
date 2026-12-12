@@ -115,6 +115,12 @@
     <button id="btnTtsAll">Đọc tất cả câu</button>
   </div>
   <div id="voiceNone" class="tab hidden"><p class="hint">Mỗi câu kéo dài theo độ dài chữ (khoảng 14 ký tự/giây), chữ hiện trên video.</p></div>
+  <div id="speedBox" class="card" style="background:#141418;margin:10px 0">
+    <label>Tốc độ đọc chung <b id="spGlobalVal">x1.00</b><input id="spGlobal" type="range" min="1" max="1.6" step="0.05" value="1"></label>
+    <label class="check"><input id="spMatch" type="checkbox" checked> Khớp tốc độ video gốc (câu nào dài hơn lời gốc thì tự đọc nhanh hơn, tối đa x2)</label>
+    <label class="check"><input id="spTrim" type="checkbox" checked> Cắt khoảng lặng đầu và cuối mỗi câu</label>
+    <p class="hint">Tăng tốc giữ nguyên độ trầm của giọng.</p>
+  </div>
   <div id="voiceTable"></div>
 </section>
 
