@@ -44,3 +44,5 @@ details{margin:8px 0}summary{cursor:pointer;color:#ccc}
 code{background:#2a2a33;padding:1px 4px;border-radius:4px}
 #output a{display:block;text-align:center;margin-top:10px}
 progress{width:100%}
+a.back{color:#aaa;text-decoration:none;font-size:13px;white-space:nowrap}
+#acct button{margin-left:6px}

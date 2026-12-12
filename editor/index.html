@@ -7,14 +7,20 @@
 <title>Edit video aff</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>">
 <link rel="stylesheet" href="style.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="../config.js"></script>
 </head>
 <body>
 <header>
-  <h1>🎬 Edit video aff</h1>
+  <div style="display:flex;gap:10px;align-items:center"><a href="../" class="back" title="Về Weekly Hours">← Weekly Hours</a><h1>🎬 Edit video aff</h1></div>
   <button id="btnSettings" class="ghost">⚙️ Cài đặt</button>
 </header>
 
 <main>
+<div id="acct" class="hint" style="margin:0 2px 4px">Đang kết nối tài khoản…</div>
+<div id="credits" class="hint" style="margin:0 2px 10px"></div>
 <!-- CÀI ĐẶT -->
 <section id="settings" class="card hidden">
   <h2>Cài đặt (chỉ lưu trên trình duyệt này)</h2>
@@ -31,8 +37,10 @@
   <hr>
   <label>Claude API key (không bắt buộc) <input id="setClaude" type="password" autocomplete="off" placeholder="để trống thì dùng cách copy prompt dán vào chat"></label>
   <label>Model Claude <input id="setClaudeModel" value="claude-opus-5-5"></label>
+  <label class="check"><input id="syncKeys" type="checkbox" checked> Đồng bộ cả API key lên tài khoản Google (để máy khác dùng luôn)</label>
+  <p class="hint">Key nằm trong dữ liệu Weekly Hours của bạn, chỉ tài khoản của bạn đọc được. Ai đăng nhập được Google của bạn thì cũng thấy key, nên đặt giới hạn credit cho key trên ElevenLabs. Tắt ô này thì key chỉ nằm trên máy đang dùng.</p>
   <div class="row"><button id="btnSaveSettings">Lưu</button><button id="btnClearKeys" class="ghost danger">Xoá key</button></div>
-  <p class="hint">Key chỉ nằm trong bộ nhớ trình duyệt của bạn, không gửi lên GitHub.</p>
+  <p class="hint">Key không bao giờ nằm trên GitHub.</p>
 </section>
 
 <!-- BƯỚC 1 -->
@@ -112,6 +120,7 @@
       <label class="check"><input id="vsBoost" type="checkbox" checked> Tăng độ rõ giọng (speaker boost)</label>
     </details>
     <p class="hint">Hiệu ứng đọc: ở bước 2, dùng ô 🎭 dưới mỗi câu để chèn [excited], [laughs], [whispers]... vào đúng chỗ.</p>
+    <p id="ttsCost" class="hint"></p>
     <button id="btnTtsAll">Đọc tất cả câu</button>
   </div>
   <div id="voiceNone" class="tab hidden"><p class="hint">Mỗi câu kéo dài theo độ dài chữ (khoảng 14 ký tự/giây), chữ hiện trên video.</p></div>
