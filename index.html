@@ -26,6 +26,27 @@ pre,.scroll{overflow-x:auto}
 .pribtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:15px;white-space:nowrap}.pribtn:hover{border-color:var(--ink)}.pribtn .chev{color:var(--mute);margin-left:2px}
 #pripop{position:fixed;z-index:80;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px}#pripop button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;text-align:left;color:inherit}#pripop button:hover,#pripop button:focus-visible{background:var(--bg);outline:none}
 .wk.wkoff{visibility:hidden}
+/* ---------- Giáng sinh ---------- */
+.xhat,.garland,.xcd{display:none}
+html.xmas{--bg:light-dark(#f4efe4,#0c1f17);--panel:light-dark(#fffdf8,#13291f);--ink:light-dark(#0f3b2a,#f3eadb);--mute:light-dark(#6f6a5c,#a8b5a5);--line:light-dark(#e3d9c4,#24402f);--brick:light-dark(#c41e3a,#ff6b6b);--amber:light-dark(#b8860b,#e8c15a)}
+html.xmas body{background:var(--bg) radial-gradient(circle at 15% 0%,light-dark(rgba(196,30,58,.06),rgba(232,193,90,.06)),transparent 45%) fixed}
+html.xmas .xhat{display:inline-block;vertical-align:-3px;margin:-10px 4px 0 -4px;transform:rotate(-12deg)}
+html.xmas .garland{display:block;height:16px;margin:-6px 0 6px;background:
+ radial-gradient(circle at 50% 75%,#c41e3a 0 3.5px,transparent 4.5px) 0 0/72px 16px,
+ radial-gradient(circle at 50% 75%,#e8c15a 0 3.5px,transparent 4.5px) 24px 0/72px 16px,
+ radial-gradient(circle at 50% 75%,#2e9b5f 0 3.5px,transparent 4.5px) 48px 0/72px 16px,
+ radial-gradient(ellipse 50% 40% at 50% 0,transparent 70%,light-dark(#3d5a46,#5c7a66) 72% 78%,transparent 80%) 12px -2px/24px 12px repeat-x;animation:twinkle 1.6s steps(2) infinite}
+@keyframes twinkle{50%{filter:brightness(1.35) saturate(1.3)}}
+html.xmas .xcd{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--brick);background:color-mix(in srgb,var(--brick) 10%,transparent);border-radius:20px;padding:2px 10px;white-space:nowrap}
+html.xmas .xcd[hidden]{display:none}
+.xcd{flex:none}#syncrow>.row>#sync{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
+html.xmas nav.tabs button.on{border-color:var(--brick)}
+html.xmas .btn.pri{background:var(--brick);border-color:var(--brick);color:#fff}
+html.xmas .seg button.on,html.xmas #secs button.on{background:var(--ink);color:var(--bg)}
+html.xmas .panel,html.xmas .card{box-shadow:0 1px 0 light-dark(rgba(15,59,42,.05),rgba(0,0,0,.25))}
+html.xmas .bar i{background:light-dark(#1e7a4a,#4cc282)}html.xmas .bar i.low{background:var(--brick)}html.xmas .bar i.ovr{background:var(--amber)}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+@media (prefers-reduced-motion:reduce){html.xmas .garland{animation:none}}
 .bar i.ovr{background:var(--amber)}.ovrt{color:var(--amber);font-weight:700}
 .donebox{margin-top:12px}.donebox>summary{cursor:pointer;color:var(--mute);font-weight:600;padding:6px 0;list-style:none}.donebox>summary::before{content:"▸ ";}.donebox[open]>summary::before{content:"▾ "}.donebox .card{opacity:.65}
 .modal>div{max-height:calc(100dvh - 32px);overflow:auto}.modal .row>.btn{min-width:88px;justify-content:center}
@@ -86,8 +107,8 @@ nav.tabs button.on{color:var(--ink);border-color:var(--brick)}
 main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 @media(max-width:700px){nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:var(--panel);border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;z-index:20;padding-bottom:env(safe-area-inset-bottom)}nav.tabs button{padding:0 8px;font-size:14px;border-bottom:0;border-top:3px solid transparent}nav.tabs button.on{border-top-color:var(--brick)}body{padding-bottom:140px}}
 </style>
-<header><div class="top"><div class="row" style="gap:16px"><h1>Weekly Hours <span class="ver" title="Phiên bản">v1.12</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
-<div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span id="sync">Đang kết nối…</span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Edit video</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
+<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.13</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
+<div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span class="row" style="gap:8px;min-width:0;flex-wrap:nowrap"><span class="xcd" id="xcd" hidden></span><span id="sync">Đang kết nối…</span></span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Edit video</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" data-act="xmasmenu">🎄 Giao diện Giáng sinh</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
 <nav class="tabs" id="tabs"><button data-act="tab" data-v="today">Hôm nay</button><button data-act="tab" data-v="plan">Kế hoạch</button><button data-act="tab" data-v="log">Nhật ký</button><button data-act="tab" data-v="review">Review</button><button data-act="tab" data-v="stats">Thống kê</button></nav></header>
 <style>
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -115,7 +136,7 @@ main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 .empty{text-align:center;padding:40px 18px}.empty p{max-width:520px;margin:8px auto 18px}
 @media(max-width:600px){.sum{grid-template-columns:1fr}}
 </style>
-<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.12</b> · cập nhật 14/12/2026 23:00</footer>
+<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.13</b> · cập nhật 16/12/2026 10:15</footer>
 <style>
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:2px solid var(--ink)}
 td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -151,7 +172,7 @@ td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.
 <div id="focus" class="ov" hidden><div class="mute" id="fo-phase" style="color:inherit;opacity:.7">Đang làm</div><h2 id="fo-name" style="font-size:clamp(24px,5vw,40px);margin:0"></h2><div id="fo-td"></div><div class="clock" id="fo-time">0:00</div>
 <div class="row" style="justify-content:center"><span style="opacity:.7">Pomodoro:</span><button class="btn" data-act="pomo" data-v="0">Tắt</button><button class="btn" data-act="pomo" data-v="25">25/5</button><button class="btn" data-act="pomo" data-v="50">50/10</button></div>
 <p style="opacity:.7;margin:0;max-width:440px">Pomodoro: làm tập trung một phiên (25 hoặc 50 phút) rồi nghỉ ngắn, lặp lại. Có tiếng chuông khi đổi phiên. Chỉ thời gian làm được tính vào KPI.</p><div class="row" style="justify-content:center"><button class="btn" data-act="unfocus">Thoát Focus</button><button class="btn pri" data-act="stop">Dừng & lưu</button></div></div>
-<div id="modal" class="modal" hidden></div><div id="catm" class="modal" style="z-index:70" hidden></div><div id="pripop" role="listbox" hidden></div>
+<div id="modal" class="modal" hidden></div><div id="catm" class="modal" style="z-index:70" hidden></div><div id="pripop" role="listbox" hidden></div><canvas id="snow" aria-hidden="true" hidden></canvas>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -227,7 +248,7 @@ function frac(w){const i=dayIdx(w),tot=w.quota.reduce((a,b)=>a+(+b||0),0);if(!to
 const isCur=()=>S.week===monday(new Date());
 const tById=(w,id)=>w.tasks.find(t=>t.id===id);
 // ---------- views ----------
-function render(){const mv=S.sec==='money',tv=S.sec==='todo';updBadges();document.querySelector('.wk').classList.toggle('wkoff',tv);const lo=$('#logout');if(lo)lo.hidden=!S.user;
+function render(){const mv=S.sec==='money',tv=S.sec==='todo';applyXmas();updBadges();document.querySelector('.wk').classList.toggle('wkoff',tv);const lo=$('#logout');if(lo)lo.hidden=!S.user;
  document.querySelectorAll('#secs button').forEach(x=>x.classList.toggle('on',x.dataset.v===S.sec));
  const T=tv?[['open','Đang làm'],['soon','Sắp đến hạn'],['done','Đã xong']]:mv?[['over','Tổng quan'],['tx','Giao dịch'],['ch','Theo kênh'],['bud','Ngân sách & KD'],['year','Sổ sách năm']]:[['today','Hôm nay'],['plan','Kế hoạch'],['log','Nhật ký'],['review','Review'],['stats','Thống kê']],cv=tv?S.tview:mv?S.mview:S.view;
  const SH={'Ngân sách & KD':'Ngân sách','Sổ sách năm':'Sổ năm','Theo kênh':'Kênh','Sắp đến hạn':'Sắp hạn','Tổng quan':'Tổng quan'},sm=innerWidth<=700;$('#tabs').innerHTML=T.map(([v,l])=>`<button data-act="tab" data-v="${v}" class="${v===cv?'on':''}">${sm&&SH[l]?SH[l]:l}</button>`).join('');$('#wklabel').textContent=mv?(S.mview==='year'?`Năm ${S.month.slice(0,4)}`:`Tháng ${+S.month.slice(5)}/${S.month.slice(0,4)}`):`${dm(S.week)} – ${dm(addD(S.week,6))}/${parse(addD(S.week,6)).getFullYear()}`;$('#nowbtn').textContent=mv?'Tháng này':'Tuần này';
@@ -605,7 +626,7 @@ async function loadAll(){await null;let arr=[];if(S.mode!=='db'){try{for(let i=0
 // ---------- timer ----------
 const POMO={25:5,50:10};
 function work(ms){const p=+S.meta.pomo||0;if(!p)return {w:ms,ph:'Đang làm'};const c=(p+POMO[p])*60000,n=Math.floor(ms/c),r=ms%c;return {w:n*p*60000+Math.min(r,p*60000),ph:r<p*60000?`Làm việc · phiên ${n+1}`:'Nghỉ giải lao',left:r<p*60000?p*60000-r:c-r}}
-const SOUNDS={chime:'Chuông nhẹ',bell:'Chuông cửa (ding-dong)',marimba:'Marimba',bowl:'Chuông thiền',alarm:'Báo thức (to, lặp lại)',off:'Tắt âm thanh'};
+const SOUNDS={jingle:'Chuông Giáng sinh (leng keng)',chime:'Chuông nhẹ',bell:'Chuông cửa (ding-dong)',marimba:'Marimba',bowl:'Chuông thiền',alarm:'Báo thức (to, lặp lại)',off:'Tắt âm thanh'};
 function tone(f,t0,dur,vol,type,harm){const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+dur+0.05);
  if(harm){const o2=ac.createOscillator(),g2=ac.createGain();o2.frequency.value=f*harm;g2.gain.setValueAtTime(0.0001,t0);g2.gain.exponentialRampToValueAtTime(vol*0.25,t0+0.01);g2.gain.exponentialRampToValueAtTime(0.0001,t0+dur*0.6);o2.connect(g2).connect(ac.destination);o2.start(t0);o2.stop(t0+dur)}}
 function beep(kind){try{const cf=S.meta.sound||{},k=kind||cf.type||'chime',v=Math.max(0.02,Math.min(1,cf.vol??0.7))*0.5;if(k==='off')return;ac=ac||new AudioContext();ac.resume&&ac.resume();const t=ac.currentTime+0.02;
@@ -613,8 +634,29 @@ function beep(kind){try{const cf=S.meta.sound||{},k=kind||cf.type||'chime',v=Mat
  else if(k==='bell'){tone(1046.5,t,1.2,v,'triangle',2);tone(830.6,t+0.45,1.6,v,'triangle',2)}
  else if(k==='marimba'){[523.3,659.3,784,1046.5].forEach((f,i)=>tone(f,t+i*0.12,0.5,v,'sine',4))}
  else if(k==='bowl'){tone(432,t,4,v*0.9,'sine',2.71);tone(648,t,3,v*0.3,'sine')}
+ else if(k==='jingle'){for(let r=0;r<10;r++){const tt=t+r*0.07+(r>4?0.15:0);tone(2400+Math.random()*900,tt,0.25,v*0.5,'sine',1.5);tone(3200+Math.random()*900,tt+0.02,0.2,v*0.35,'triangle')}tone(1568,t+1.05,1.2,v*0.8,'sine',2.76)}
  else if(k==='alarm'){for(let r=0;r<4;r++){tone(880,t+r*0.5,0.18,v,'square');tone(880,t+r*0.5+0.22,0.18,v,'square')}}
  if(navigator.vibrate)navigator.vibrate(k==='alarm'?[200,100,200,100,200]:[150])}catch{}}
+// ---------- giao diện Giáng sinh ----------
+const xmasSeason=()=>{const d=new Date(),m=d.getMonth()+1,dd=d.getDate();return (m===12)||(m===1&&dd<=6)};
+const xmasOn=()=>{const md=S.meta.xmas||'auto';return md==='on'||(md==='auto'&&xmasSeason())};
+let snowRAF=null,flakes=[];
+function snowStart(){const c=$('#snow');if(!c||snowRAF)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;c.hidden=false;const x=c.getContext('2d');
+ const fit=()=>{const r=devicePixelRatio||1;c.width=innerWidth*r;c.height=innerHeight*r;x.setTransform(r,0,0,r,0,0)};fit();addEventListener('resize',fit);
+ const n=innerWidth<700?28:50;flakes=Array.from({length:n},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*2.6,s:.3+Math.random()*.9,w:Math.random()*6.28}));
+ const dark=()=>matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light';
+ const step=()=>{snowRAF=requestAnimationFrame(step);if(document.hidden)return;x.clearRect(0,0,innerWidth,innerHeight);x.fillStyle=dark()?'rgba(255,255,255,.75)':'rgba(170,190,205,.75)';
+  for(const f of flakes){f.y+=f.s;f.w+=.01;f.x+=Math.sin(f.w)*.35;if(f.y>innerHeight+5){f.y=-5;f.x=Math.random()*innerWidth}x.beginPath();x.arc(f.x,f.y,f.r,0,6.283);x.fill()}};step()}
+function snowStop(){if(snowRAF){cancelAnimationFrame(snowRAF);snowRAF=null}const c=$('#snow');if(c){c.hidden=true;c.getContext('2d').clearRect(0,0,c.width,c.height)}}
+function applyXmas(){const on=xmasOn();document.documentElement.classList.toggle('xmas',on);const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=on?'#0c1f17':'#171513';
+ if(on&&S.meta.snow!==false)snowStart();else snowStop();
+ const cd=$('#xcd');if(cd){const d=new Date(),y=d.getMonth()===0?d.getFullYear()-1:d.getFullYear(),xm=new Date(y,11,25),days=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-xm)/864e5);
+  cd.textContent=days<-1?`🎄 Còn ${-days} ngày đến Giáng sinh`:days===-1?'🎄 Đêm Giáng sinh an lành':days===0?'🎅 Giáng sinh vui vẻ!':'🎆 Chúc mừng năm mới!';cd.hidden=!on}}
+function xmasModal(){const md=S.meta.xmas||'auto';
+ modal(`<h2 style="margin-top:0">Giao diện Giáng sinh</h2><p class="small mute" style="margin-top:0">Màu xanh thông – đỏ – vàng kim, dây đèn nhấp nháy, mũ ông già Noel và tuyết rơi.</p>
+ ${[['auto','Tự động (1/12 – 6/1)'],['on','Luôn bật'],['off','Tắt']].map(([k,l])=>`<label class="catrow" style="cursor:pointer"><span class="row" style="gap:10px;flex-wrap:nowrap"><input type="radio" name="xmas" value="${k}" data-act="xmaspick" ${k===md?'checked':''} style="width:18px;height:18px;min-height:0;accent-color:var(--brick)">${l}</span></label>`).join('')}
+ <label class="catrow" style="cursor:pointer"><span class="row" style="gap:10px;flex-wrap:nowrap"><input type="checkbox" data-act="snowpick" ${S.meta.snow!==false?'checked':''} style="width:18px;height:18px;min-height:0;accent-color:var(--brick)">Tuyết rơi</span></label>
+ <p class="small mute">Muốn tiếng nhắc cũng hợp không khí: ☰ → Âm thanh nhắc → Chuông Giáng sinh.</p><div class="row" style="justify-content:flex-end"><button class="btn pri" data-act="closem">Xong</button></div>`)}
 function soundModal(){const cf=S.meta.sound||{type:'chime',vol:0.7};
  modal(`<h2 style="margin-top:0">Âm thanh nhắc</h2><p class="small mute" style="margin-top:0">Dùng cho Pomodoro đổi phiên, hết 15 phút, và khi một việc đã đủ KPI. Chỉ kêu khi app đang mở.</p>
  ${Object.entries(SOUNDS).map(([k,l])=>`<label class="catrow" style="cursor:pointer"><span class="row" style="gap:10px;flex-wrap:nowrap"><input type="radio" name="snd" value="${k}" data-act="sndpick" ${k===(cf.type||'chime')?'checked':''} style="width:18px;height:18px;min-height:0;accent-color:var(--brick)">${l}</span>${k!=='off'?`<button type="button" class="btn sm" data-act="sndtest" data-v="${k}">Nghe thử</button>`:''}</label>`).join('')}
@@ -650,6 +692,7 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#pripop,[data-
   S.chiho.entries.push(e);save('chiho',S.chiho);render();toast('Đã ghi '+CHT[t].toLowerCase()+' '+fV(e.vnd));return}
  if(a==='chdel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Xóa?';return}S.chiho.entries=S.chiho.entries.filter(x=>x.id!==b.dataset.id);save('chiho',S.chiho);render();return}
  if(a==='tdadd'){const v=$('#td-text').value.trim();if(!v){$('#td-text').focus();toast('Nhập tên việc');return}const c=$('#td-cat').value.trim();const pr=+$('#td-pri').value||3;S.tdLastPri=pr;S.todos.items.push({id:nid(),text:v,cat:c,pri:pr,start:$('#td-start').value||'',due:$('#td-due').value||'',done:false,note:'',ts:Date.now()});S.tdLastCat=c;saveTodos();render();setTimeout(()=>$('#td-text')?.focus(),20);toast('Đã thêm việc');return}
+ if(a==='xmasmenu'){const pp=$('#wmenuPop');if(pp)pp.hidden=true;xmasModal();return}
  if(a==='sndset'){const pp=$('#wmenuPop');if(pp)pp.hidden=true;soundModal();return}
  if(a==='sndtest'){beep(b.dataset.v);return}
  if(a==='ovswitch'){closeModal();const keepPomo=S.meta.pomo;await startTimer(b.dataset.id,0);S.meta.pomo=keepPomo;toast('Đã chuyển sang việc mới');return}
@@ -753,6 +796,8 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#pripop,[data-
  if(a==='importjson'){try{const o=JSON.parse($('#jsonbox').value);const nw=o.week||o;if(!Array.isArray(nw.tasks)||!Array.isArray(nw.logs))throw 0;nw.start=S.week;nw.quota=Array.isArray(nw.quota)&&nw.quota.length===7?nw.quota:[8,8,8,8,8,8,8];nw.dist=nw.dist||[];nw.review=nw.review||{good:'',bad:'',next:''};S.wk=nw;saveW();toast('Đã khôi phục dữ liệu')}catch{toast('JSON không hợp lệ')}return}
 });
 document.addEventListener('change',e=>{const el=e.target,a=el.dataset.act,w=S.wk;
+ if(a==='xmaspick'){S.meta.xmas=el.value;saveMeta();applyXmas();return}
+ if(a==='snowpick'){S.meta.snow=el.checked;saveMeta();applyXmas();return}
  if(a==='sndpick'){S.meta.sound={...(S.meta.sound||{vol:0.7}),type:el.value};saveMeta();beep(el.value);return}
  if(a==='sndvol'){S.meta.sound={...(S.meta.sound||{type:'chime'}),vol:(+el.value||70)/100};saveMeta();beep();return}
  if(el.id==='me-cur'||el.id==='ce-cur'){const r=$('#'+el.id.slice(0,2)+'-raterow');if(r)r.hidden=el.value!=='USD';return}
