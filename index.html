@@ -107,7 +107,7 @@ nav.tabs button.on{color:var(--ink);border-color:var(--brick)}
 main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 @media(max-width:700px){nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:var(--panel);border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;z-index:20;padding-bottom:env(safe-area-inset-bottom)}nav.tabs button{padding:0 8px;font-size:14px;border-bottom:0;border-top:3px solid transparent}nav.tabs button.on{border-top-color:var(--brick)}body{padding-bottom:140px}}
 </style>
-<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.14</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
+<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.15</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
 <div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span class="row" style="gap:8px;min-width:0;flex-wrap:nowrap"><span class="xcd" id="xcd" hidden></span><span id="sync">Đang kết nối…</span></span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Edit video</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" data-act="xmasmenu">🎄 Giao diện Giáng sinh</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
 <nav class="tabs" id="tabs"><button data-act="tab" data-v="today">Hôm nay</button><button data-act="tab" data-v="plan">Kế hoạch</button><button data-act="tab" data-v="log">Nhật ký</button><button data-act="tab" data-v="review">Review</button><button data-act="tab" data-v="stats">Thống kê</button></nav></header>
 <style>
@@ -136,7 +136,7 @@ main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 .empty{text-align:center;padding:40px 18px}.empty p{max-width:520px;margin:8px auto 18px}
 @media(max-width:600px){.sum{grid-template-columns:1fr}}
 </style>
-<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.14</b> · cập nhật 16/12/2026 16:30</footer>
+<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.15</b> · cập nhật 16/12/2026 16:30</footer>
 <style>
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:2px solid var(--ink)}
 td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -217,7 +217,7 @@ function openWeek(s){S.week=s;S.wk=undefined;S.prev=null;render();if(unsubW){uns
  if(S.mode!=='db'){S.wk=lsGet(wkKey(s));render();return}
  const k=wkKey(s);unsubW=col.doc(k).onSnapshot(sn=>{if(pend[k]||busy[k]||sn.metadata.hasPendingWrites)return;S.wk=sn.exists?clone(sn.data()):null;render()},()=>setSync('Mất kết nối dữ liệu — tải lại trang sau'))}
 function saveW(){if(S.wk)save(wkKey(S.week),S.wk);setTimeout(render,0)}
-function saveMeta(){save('meta',S.meta);tickUI()}
+function saveMeta(){if(S.mode==='db'&&!S.metaReady){S.metaDirty=true;tickUI();return}save('meta',S.meta);tickUI()}
 async function mutateWeek(s,fn){if(s===S.week&&S.wk){fn(S.wk);saveW();return}const w=(await getWeek(s))||blankWeek(s);fn(w);save(wkKey(s),w)}
 function startLocal(){S.mode='local';S.meta=lsGet('meta')||S.meta;setSync('Đang lưu trên trình duyệt này (chưa đồng bộ)');loadTodos();openWeek(S.week);if(S.sec==='money')openMonth(S.month);tickUI()}
 setTimeout(()=>{const cfg=window.FIREBASE_CONFIG;
@@ -227,7 +227,9 @@ setTimeout(()=>{const cfg=window.FIREBASE_CONFIG;
  auth.onAuthStateChanged(u=>{if(!u){S.needLogin=true;S.user=null;render();setSync('Chưa đăng nhập');return}
   S.needLogin=false;S.user=u;if(S.mode==='db')return;S.mode='db';
   col=firebase.firestore().collection('users').doc(u.uid).collection('data');setSync('Đã kết nối · đồng bộ mọi thiết bị');
-  col.doc('meta').onSnapshot(sn=>{if(pend.meta||busy.meta||sn.metadata.hasPendingWrites)return;if(sn.exists)S.meta=Object.assign({timer:null,templates:[],pomo:0},clone(sn.data()));tickUI();render()},()=>{});
+  col.doc('meta').onSnapshot(sn=>{if(sn.metadata.fromCache&&!sn.exists&&!S.metaReady)return;const first=!S.metaReady;S.metaReady=true;
+   if(first&&S.metaDirty){const loc=S.meta,srv=sn.exists?clone(sn.data()):{};S.meta=Object.assign({timer:null,templates:[],pomo:0},srv);for(const k of Object.keys(loc))if(!(k in srv)||k==='timer')S.meta[k]=loc[k];S.metaDirty=false;save('meta',S.meta);tickUI();render();return}
+   if(pend.meta||busy.meta||sn.metadata.hasPendingWrites)return;if(sn.exists)S.meta=Object.assign({timer:null,templates:[],pomo:0},clone(sn.data()));tickUI();render()},()=>{});
   loadTodos();openWeek(S.week);if(S.sec==='money')openMonth(S.month)})},0);
 // ---------- model ----------
 const blankWeek=(s,from)=>({start:s,quota:from?from.quota.slice():[8,8,8,8,8,8,8],tasks:from?from.tasks.map(t=>({...t,done:false,deadline:t.deadline?addD(t.deadline,7):''})):[],logs:[],dist:[],review:{good:'',bad:'',next:''},closed:false});
@@ -269,7 +271,7 @@ const hhmm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
 const slotsFromTxt=t=>{const out=[];String(t||'').split(/[,;+]|\bvà\b/).forEach(p=>{const m=p.trim().match(/^(\d{1,2})(?:[:h.](\d{1,2}))?h?\s*(?:-|–|—|đến|tới|to)\s*(\d{1,2})(?:[:h.](\d{1,2}))?h?$/i);if(m)out.push({s:hhmm(+m[1]*60+(+m[2]||0)),e:hhmm(+m[3]*60+(+m[4]||0))})});return out};
 function wzSync(z){const aw=durH(z.wake,z.sleep);for(let i=0;i<7;i++){z.awake[i]=aw;z.busy[i]=Math.min(24,slotsH(z.slots[i]))}}
 function initSched(z,sc){z.wake=sc.wake||'06:30';z.sleep=sc.sleep||'22:30';z.slots=sc.slots?clone(sc.slots):[0,1,2,3,4,5,6].map(i=>slotsFromTxt((sc.busyTxt||[])[i]));wzSync(z);return z}
-function wiz(){if(!S.wiz||S.wiz.week!==S.week){const sc=S.meta.sched||{};S.wiz={week:S.week,step:1,awake:(sc.awake||Array(7).fill(16)).slice(),busy:(sc.busy||Array(7).fill(0)).slice(),busyTxt:(sc.busyTxt||Array(7).fill('')).slice(),note:(sc.note||Array(7).fill('')).slice(),life:sc.life??3,must:[],should:[]};initSched(S.wiz,sc)}return S.wiz}
+function wiz(){if(!S.wiz||S.wiz.week!==S.week){const sc=S.meta.sched||((S.meta.scheds||[]).at(-1))||{};S.wiz={week:S.week,step:1,awake:(sc.awake||Array(7).fill(16)).slice(),busy:(sc.busy||Array(7).fill(0)).slice(),busyTxt:(sc.busyTxt||Array(7).fill('')).slice(),note:(sc.note||Array(7).fill('')).slice(),life:sc.life??3,must:[],should:[]};initSched(S.wiz,sc)}return S.wiz}
 const parseH=v=>{v=String(v??'').trim().toLowerCase().replace(',','.');let m=v.match(/^(\d+(?:\.\d+)?)\s*(?:h|g|giờ|:)\s*(\d+)?\s*(?:p|ph|phút|m)?$/);if(m)return +m[1]+(+m[2]||0)/60;m=v.match(/^(\d+)\s*(?:p|ph|phút|m)$/);if(m)return +m[1]/60;const n=parseFloat(v);return isNaN(n)?0:n};
 const parseRange=v=>{const parts=String(v??'').split(/[,;+]|\s{2,}|\bvà\b/).map(x=>x.trim()).filter(Boolean);let tot=0,hit=false;
  for(const p of parts){const m=p.match(/^(\d{1,2})(?:[:h.](\d{1,2}))?h?\s*(?:-|–|—|đến|tới|to)\s*(\d{1,2})(?:[:h.](\d{1,2}))?h?$/i);if(!m)continue;hit=true;let a=+m[1]*60+(+m[2]||0),b=+m[3]*60+(+m[4]||0);if(b<=a)b+=1440;tot+=b-a}
@@ -677,7 +679,7 @@ async function startTimer(id,goal,o){o=o||{};const t=tById(S.wk,id);if(!t)return
  if(S.meta.timer)await stopTimer();asked=false;lastPhase=null;S.meta.timer={taskId:id,name:t.name,week:S.week,startedAt:Date.now(),goal:goal||0,...(o.ovl?{ovl:true,reason:o.reason||'',rnote:o.rnote||'',slot:o.slot||''}:{})};saveMeta();if(goal||o.focus)$('#focus').hidden=false;tickUI();return true}
 // ---------- lịch cố định: trùng giờ bận ----------
 const slotKey=sl=>`${sl.s}-${sl.e}`;
-function todaySlots(d){d=d||today();const ov=(S.meta.dayOv||{})[d];if(ov)return ov.slots||[];const sc=S.meta.sched||{},i=(parse(d).getDay()+6)%7;return (sc.slots&&sc.slots[i])||[]}
+function todaySlots(d){d=d||today();const ov=(S.meta.dayOv||{})[d];if(ov)return ov.slots||[];const sc=S.meta.sched||((S.meta.scheds||[]).at(-1))||{},i=(parse(d).getDay()+6)%7;return (sc.slots&&sc.slots[i])||[]}
 const slotLabel=d=>{const ov=(S.meta.dayOv||{})[d||today()];if(ov&&ov.note)return ov.note;const sc=S.meta.sched||{},i=(parse(d||today()).getDay()+6)%7;return (sc.note&&sc.note[i])||'Lịch cố định'};
 function busyNow(at){const n=at||new Date(),m=n.getHours()*60+n.getMinutes();for(const sl of todaySlots()){const a=tmin(sl.s),b=tmin(sl.e);if(a==null||b==null)continue;if(b>a?(m>=a&&m<b):(m>=a||m<b))return {...sl,label:slotLabel()}}return null}
 const slotLinked=(t,b)=>(S.meta.slotLinks||[]).includes(`${t.name}@${(parse(today()).getDay()+6)%7}@${slotKey(b)}`);
@@ -804,7 +806,7 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#pripop,[data-
  if(a==='wzadd'){const z=wiz(),l=b.dataset.l;z[l].push({name:'',group:l==='must'?'Công việc':'',kpi:l==='must'?0:2,deadline:''});render();const ins=document.querySelectorAll(`[data-l="${l}"][data-f=name]`);ins[ins.length-1]?.focus();return}
  if(a==='wzsug'){const z=wiz(),[n,g,k]=SUG[+b.dataset.i];if(!z.should.some(t=>t.name===n))z.should.push({name:n,group:g,kpi:k,deadline:''});render();return}
  if(a==='wzdel'){wiz()[b.dataset.l].splice(+b.dataset.i,1);render();return}
- if(a==='rewiz'){const sc=S.meta.sched||{},cp=t=>({id:t.id,name:t.name,group:t.group,kpi:t.kpi,deadline:t.deadline,done:t.done,min:t.min});
+ if(a==='rewiz'){const sc=S.meta.sched||((S.meta.scheds||[]).at(-1))||{},cp=t=>({id:t.id,name:t.name,group:t.group,kpi:t.kpi,deadline:t.deadline,done:t.done,min:t.min});
   S.wiz={week:S.week,edit:true,step:1,awake:(sc.awake||Array(7).fill(16)).slice(),busy:(sc.busy||Array(7).fill(0)).slice(),busyTxt:(sc.busyTxt||Array(7).fill('')).slice(),note:(sc.note||Array(7).fill('')).slice(),life:sc.life??3,must:w.tasks.filter(t=>t.type==='must').map(cp),should:w.tasks.filter(t=>t.type==='should').map(cp)};initSched(S.wiz,sc);render();window.scrollTo(0,0);return}
  if(a==='wzcancel'){S.wiz=null;render();return}
  if(a==='resetwk'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`Chắc chắn? Xóa hết việc và ${w.logs.length} lần ghi giờ`;return}
