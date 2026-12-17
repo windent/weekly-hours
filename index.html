@@ -107,8 +107,8 @@ nav.tabs button.on{color:var(--ink);border-color:var(--brick)}
 main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 @media(max-width:700px){nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:var(--panel);border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;z-index:20;padding-bottom:env(safe-area-inset-bottom)}nav.tabs button{padding:0 8px;font-size:14px;border-bottom:0;border-top:3px solid transparent}nav.tabs button.on{border-top-color:var(--brick)}body{padding-bottom:140px}}
 </style>
-<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.15</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
-<div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span class="row" style="gap:8px;min-width:0;flex-wrap:nowrap"><span class="xcd" id="xcd" hidden></span><span id="sync">Đang kết nối…</span></span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Edit video</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" data-act="xmasmenu">🎄 Giao diện Giáng sinh</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
+<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.16</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
+<div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span class="row" style="gap:8px;min-width:0;flex-wrap:nowrap"><span class="xcd" id="xcd" hidden></span><span id="sync">Đang kết nối…</span></span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Edit video</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" data-act="xmasmenu">🎄 Giao diện Giáng sinh</button><button class="btn sm" data-act="bkmenu">🗂 Khôi phục dữ liệu</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
 <nav class="tabs" id="tabs"><button data-act="tab" data-v="today">Hôm nay</button><button data-act="tab" data-v="plan">Kế hoạch</button><button data-act="tab" data-v="log">Nhật ký</button><button data-act="tab" data-v="review">Review</button><button data-act="tab" data-v="stats">Thống kê</button></nav></header>
 <style>
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -136,7 +136,7 @@ main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 .empty{text-align:center;padding:40px 18px}.empty p{max-width:520px;margin:8px auto 18px}
 @media(max-width:600px){.sum{grid-template-columns:1fr}}
 </style>
-<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.15</b> · cập nhật 16/12/2026 16:30</footer>
+<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.16</b> · cập nhật 17/12/2026 09:30</footer>
 <style>
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:2px solid var(--ink)}
 td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -197,10 +197,14 @@ const lsSet=(k,v)=>{try{localStorage.setItem(LS+k,JSON.stringify(v))}catch{}};
 const setSync=t=>{$('#sync').textContent=t};
 // ---------- storage ----------
 const tm={},busy={},pend={};
-function save(k,v){if(S.mode!=='db'){lsSet(k,v);return}pend[k]=clone(v);clearTimeout(tm[k]);tm[k]=setTimeout(()=>flush(k),500)}
-async function flush(k){if(busy[k]||!pend[k])return;const v=pend[k];delete pend[k];busy[k]=true;setSync('Đang lưu…');
- try{await col.doc(k).set(v)}catch(e){if(e&&e.code==='unavailable'&&!pend[k]){pend[k]=v;setTimeout(()=>flush(k),1500+Math.random()*1000)}else setSync('Không lưu được ('+(e&&e.code||'lỗi')+')');busy[k]=false;return}
- busy[k]=false;if(pend[k])flush(k);else if(!Object.keys(pend).length)setSync('Đã lưu · đồng bộ mọi thiết bị')}
+function save(k,v){if(S.mode!=='db'){lsSet(k,v);return}pend[k]=clone(v);clearTimeout(tm[k]);tm[k]=setTimeout(()=>flush(k),250)}
+function flushAll(){for(const k of Object.keys(pend)){clearTimeout(tm[k]);flush(k)}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushAll()});addEventListener('pagehide',flushAll);
+const bkDone={};
+function backup(k,v){if(k.startsWith('bk-'))return;const d=today(),id=`bk-${d}-${k}`;try{col.doc(id).set({k,d,at:Date.now(),v}).catch(()=>{})}catch{}}
+function flush(k){if(!pend[k])return;const v=pend[k];delete pend[k];busy[k]=(busy[k]||0)+1;setSync('Đang lưu…');
+ let p;try{p=col.doc(k).set(v)}catch(e){busy[k]--;setSync('Không lưu được ('+(e&&e.code||'lỗi')+')');return}backup(k,v);
+ p.then(()=>{busy[k]--;if(!busy[k])delete busy[k];if(!Object.keys(pend).length&&!Object.keys(busy).length)setSync('Đã lưu · đồng bộ mọi thiết bị')}).catch(e=>{busy[k]--;if(!busy[k])delete busy[k];setSync('Không lưu được ('+(e&&e.code||'lỗi')+') — dữ liệu vẫn giữ trên máy, sẽ thử lại')})}
 const wkKey=s=>'w-'+s;
 async function getDoc(k){if(S.mode!=='db')return lsGet(k);try{const sn=await col.doc(k).get();return sn.exists?clone(sn.data()):null}catch{return null}}
 let unsubMo=null;
@@ -209,20 +213,20 @@ const moKey=m=>'m-'+m;
 function openMonth(m){S.month=m;S.mo=undefined;S.pmo=null;S.moOpen=true;render();if(unsubMo){unsubMo();unsubMo=null}
  getDoc(moKey(addM(m,-1))).then(d=>{if(S.month===m){S.pmo=d;render()}});
  if(S.mode!=='db'){S.mo=lsGet(moKey(m))||{month:m,entries:[]};render();return}
- const k=moKey(m);unsubMo=col.doc(k).onSnapshot(sn=>{if(pend[k]||busy[k]||sn.metadata.hasPendingWrites)return;S.mo=sn.exists?clone(sn.data()):{month:m,entries:[]};render()},()=>setSync('Mất kết nối dữ liệu — tải lại trang sau'))}
+ const k=moKey(m);unsubMo=col.doc(k).onSnapshot(sn=>{if(pend[k]||busy[k]||sn.metadata.hasPendingWrites)return;if(!sn.exists&&sn.metadata.fromCache&&S.mo===undefined)return;S.mo=sn.exists?clone(sn.data()):{month:m,entries:[]};render()},()=>setSync('Mất kết nối dữ liệu — tải lại trang sau'))}
 async function mutateMonth(m,fn){if(m===S.month&&S.mo){fn(S.mo);save(moKey(m),S.mo);setTimeout(render,0);return}const d=(await getDoc(moKey(m)))||{month:m,entries:[]};fn(d);save(moKey(m),d)}
 async function getWeek(s){if(S.mode!=='db')return lsGet(wkKey(s));try{const sn=await col.doc(wkKey(s)).get();return sn.exists?clone(sn.data()):null}catch{return null}}
 function openWeek(s){S.week=s;S.wk=undefined;S.prev=null;render();if(unsubW){unsubW();unsubW=null}
  getWeek(addD(s,-7)).then(w=>{if(S.week===s){S.prev=w;render()}});
  if(S.mode!=='db'){S.wk=lsGet(wkKey(s));render();return}
- const k=wkKey(s);unsubW=col.doc(k).onSnapshot(sn=>{if(pend[k]||busy[k]||sn.metadata.hasPendingWrites)return;S.wk=sn.exists?clone(sn.data()):null;render()},()=>setSync('Mất kết nối dữ liệu — tải lại trang sau'))}
+ const k=wkKey(s);unsubW=col.doc(k).onSnapshot({includeMetadataChanges:false},sn=>{if(pend[k]||busy[k]||sn.metadata.hasPendingWrites)return;if(!sn.exists&&sn.metadata.fromCache&&S.wk===undefined)return;S.wk=sn.exists?clone(sn.data()):null;render()},()=>setSync('Mất kết nối dữ liệu — tải lại trang sau'))}
 function saveW(){if(S.wk)save(wkKey(S.week),S.wk);setTimeout(render,0)}
 function saveMeta(){if(S.mode==='db'&&!S.metaReady){S.metaDirty=true;tickUI();return}save('meta',S.meta);tickUI()}
 async function mutateWeek(s,fn){if(s===S.week&&S.wk){fn(S.wk);saveW();return}const w=(await getWeek(s))||blankWeek(s);fn(w);save(wkKey(s),w)}
 function startLocal(){S.mode='local';S.meta=lsGet('meta')||S.meta;setSync('Đang lưu trên trình duyệt này (chưa đồng bộ)');loadTodos();openWeek(S.week);if(S.sec==='money')openMonth(S.month);tickUI()}
 setTimeout(()=>{const cfg=window.FIREBASE_CONFIG;
  if(!cfg||!window.firebase){startLocal();if(!cfg)setSync('Đang lưu trên trình duyệt này · chưa cài Firebase (xem README)');return}
- let auth;try{firebase.initializeApp(cfg);auth=firebase.auth()}catch(e){startLocal();setSync('Firebase lỗi cấu hình — đang lưu trên trình duyệt');return}
+ let auth;try{firebase.initializeApp(cfg);try{firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}auth=firebase.auth()}catch(e){startLocal();setSync('Firebase lỗi cấu hình — đang lưu trên trình duyệt');return}
  S.auth=auth;
  auth.onAuthStateChanged(u=>{if(!u){S.needLogin=true;S.user=null;render();setSync('Chưa đăng nhập');return}
   S.needLogin=false;S.user=u;if(S.mode==='db')return;S.mode='db';
@@ -578,7 +582,7 @@ function seedTodos(){return {items:TODO0.map(t=>({id:nid(),text:Array.isArray(t)
 function fixTodos(d){d.items=d.items||[];d.items.forEach(it=>{if(!('cat' in it))it.cat='Thuế & giấy tờ'});return d}
 let unsubTd=null;
 function loadTodos(){if(S.mode!=='db'){S.todos=fixTodos(lsGet('todos')||seedTodos());lsSet('todos',S.todos);render();checkNotify();return}
- if(unsubTd)unsubTd();unsubTd=col.doc('todos').onSnapshot(sn=>{if(pend.todos||busy.todos||sn.metadata.hasPendingWrites)return;
+ if(unsubTd)unsubTd();unsubTd=col.doc('todos').onSnapshot(sn=>{if(pend.todos||busy.todos||sn.metadata.hasPendingWrites)return;if(!sn.exists&&sn.metadata.fromCache)return;
   if(!sn.exists){if(sn.metadata.fromCache)return;S.todos=seedTodos();save('todos',S.todos)}else S.todos=fixTodos(clone(sn.data()));render();checkNotify()},()=>{})}
 function saveTodos(){save('todos',S.todos);updBadges()}
 const openTodos=()=>(S.todos?S.todos.items:[]).filter(i=>!i.done);
@@ -654,6 +658,13 @@ function applyXmas(){const on=xmasOn();document.documentElement.classList.toggle
  if(on&&S.meta.snow!==false)snowStart();else snowStop();
  const cd=$('#xcd');if(cd){const d=new Date(),y=d.getMonth()===0?d.getFullYear()-1:d.getFullYear(),xm=new Date(y,11,25),days=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-xm)/864e5);
   cd.textContent=days<-1?`🎄 Còn ${-days} ngày đến Giáng sinh`:days===-1?'🎄 Đêm Giáng sinh an lành':days===0?'🎅 Giáng sinh vui vẻ!':'🎆 Chúc mừng năm mới!';cd.hidden=!on}}
+const bkName=k=>k==='meta'?'Cài đặt, lịch cố định, mẫu tuần':k==='todos'?'Việc cần làm':k==='chiho'?'Chi hộ công ty':k.startsWith('w-')?`Tuần ${dm(k.slice(2))} – ${dm(addD(k.slice(2),6))}`:k.startsWith('m-')?`Thu chi tháng ${+k.slice(7)}/${k.slice(2,6)}`:k;
+async function bkModal(){if(S.mode!=='db'){toast('Chỉ có sao lưu khi đã đăng nhập');return}modal('<h2 style="margin-top:0">Khôi phục dữ liệu</h2><p class="mute">Đang tải các bản sao lưu…</p>');
+ let L=[];try{const sn=await col.get();L=sn.docs.filter(d=>d.id.startsWith('bk-')).map(d=>({id:d.id,...d.data()}))}catch{}
+ L.sort((a,b)=>b.d.localeCompare(a.d)||a.k.localeCompare(b.k));S.bkList=L;const days=[...new Set(L.map(x=>x.d))].slice(0,14);
+ modal(`<h2 style="margin-top:0">Khôi phục dữ liệu</h2><p class="small mute" style="margin-top:0">Mỗi ngày app tự giữ một bản sao của từng phần (bản cuối cùng trong ngày). Khôi phục sẽ thay phần đó bằng bản sao đã chọn.</p>
+ ${days.length?days.map(d=>`<h3 style="font-size:15px;margin:14px 0 4px">${dm(d)}/${d.slice(0,4)}${d===today()?' (hôm nay)':''}</h3>${L.filter(x=>x.d===d).map(x=>`<div class="catrow"><span class="small">${esc(bkName(x.k))}<br><span class="mute">lưu lúc ${new Date(x.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</span></span><button class="btn sm" data-act="bkrestore" data-id="${x.id}">Khôi phục</button></div>`).join('')}`).join(''):'<p class="mute">Chưa có bản sao lưu nào. Từ giờ mỗi lần lưu, app sẽ tự giữ bản sao theo ngày.</p>'}
+ <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn pri" data-act="closem">Đóng</button></div>`)}
 function xmasModal(){const md=S.meta.xmas||'auto';
  modal(`<h2 style="margin-top:0">Giao diện Giáng sinh</h2><p class="small mute" style="margin-top:0">Màu xanh thông – đỏ – vàng kim, dây đèn nhấp nháy, mũ ông già Noel và tuyết rơi.</p>
  ${[['auto','Tự động (1/12 – 6/1)'],['on','Luôn bật'],['off','Tắt']].map(([k,l])=>`<label class="catrow" style="cursor:pointer"><span class="row" style="gap:10px;flex-wrap:nowrap"><input type="radio" name="xmas" value="${k}" data-act="xmaspick" ${k===md?'checked':''} style="width:18px;height:18px;min-height:0;accent-color:var(--brick)">${l}</span></label>`).join('')}
@@ -742,6 +753,9 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#pripop,[data-
  if(a==='dsave'){const z=S.dayEdit;setDayOv(today(),clone(z.slots),$('#dnote').value.trim());closeModal();render();toast('Đã lưu lịch riêng cho hôm nay');return}
  if(a==='dreset'){if(S.meta.dayOv)delete S.meta.dayOv[today()];saveMeta();const f=freeFor(today(),todaySlots());if(f!=null&&S.wk&&isCur()){S.wk.quota[(parse(today()).getDay()+6)%7]=Math.round(f*100)/100;saveW()}closeModal();render();toast('Đã trở về lịch cố định');return}
  if(a==='slotcont'){const t=S.meta.timer;if(t){t.ovl=true;t.reason='Làm quá sang giờ bận';saveMeta()}closeModal();return}
+ if(a==='bkmenu'){const pp=$('#wmenuPop');if(pp)pp.hidden=true;await bkModal();return}
+ if(a==='bkrestore'){const x=(S.bkList||[]).find(y=>y.id===b.dataset.id);if(!x)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Chắc chắn?';return}
+  try{await col.doc(x.k).set(x.v);toast('Đã khôi phục: '+bkName(x.k));setTimeout(()=>location.reload(),700)}catch(e){toast('Không khôi phục được ('+(e&&e.code||'lỗi')+')')}return}
  if(a==='xmasmenu'){const pp=$('#wmenuPop');if(pp)pp.hidden=true;xmasModal();return}
  if(a==='sndset'){const pp=$('#wmenuPop');if(pp)pp.hidden=true;soundModal();return}
  if(a==='sndtest'){beep(b.dataset.v);return}
