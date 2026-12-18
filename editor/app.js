@@ -661,6 +661,7 @@ function bindSettings() {
     S.edit = 1; saveSet(); syncUI(); draw();
     toast('Đã áp kiểu khung kênh. Nếu chữ Trung chưa bị che hết: tăng "Thanh dưới" hoặc thêm vùng che.', 4500);
   };
+  bindKits();
   $('#cfReset').onclick = () => { Object.assign(S.set, { con: 100, sat: 100, bri: 100, zoom: 100, flip: false }); saveSet(); syncUI(); draw() };
   for (const k of ['frame', 'logo']) {
     $('#' + k + 'In').onchange = async e => {
@@ -699,6 +700,64 @@ function bindSettings() {
 }
 
 function vInfo() { const e = $('#vInfo'); if (e) e.textContent = `Đang dùng: ${S.set.vrate} chữ/giây · mỗi dấu ngắt giữa câu ${S.set.vpause}s · đầu/cuối câu ${S.set.vlead}s`; }
+
+/* ---------- bộ giao diện (lưu nhiều bộ khung + chữ + logo) ---------- */
+const KIT_KEYS = ['cover', 'cover2', 'mode', 'blur', 'dim', 'color', 'always', 'tstyle', 'upper', 'bold', 'outline', 'tsize', 'tcolor', 'boxColor', 'boxOp',
+  'bars', 'logoPos', 'logoSize', 'wm', 'wmPos', 'wmOp', 'disc', 'discSec', 'con', 'sat', 'bri', 'zoom', 'flip'];
+const kitCopy = () => JSON.parse(JSON.stringify(Object.fromEntries(KIT_KEYS.map(k => [k, S.set[k] ?? null]))));
+async function kits() { try { return (await idb.get('kits')) || [] } catch { return [] } }
+async function kitList(sel) {
+  const ks = await kits(), el = $('#kitSel');
+  el.innerHTML = ks.length ? ks.map((k, i) => `<option value="${i}">${esc(k.name)}</option>`).join('') : '<option value="">(chưa có bộ nào — chỉnh xong bấm Lưu)</option>';
+  if (sel != null && ks[sel]) el.value = sel; else if (S.set.kit != null) { const i = ks.findIndex(k => k.name === S.set.kit); if (i >= 0) el.value = i }
+  $('#kitApply').disabled = $('#kitDel').disabled = $('#kitExport').disabled = !ks.length;
+}
+async function kitApply(k) {
+  Object.assign(S.set, JSON.parse(JSON.stringify(k.set)), { kit: k.name });
+  await idb.set('frame', k.frame || null); await idb.set('logo', k.logo || null);
+  S.edit = 1; saveSet(); syncUI(); await loadImg('frame'); await loadImg('logo'); draw();
+}
+const b2d = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b) });
+const d2b = async d => d ? (await fetch(d)).blob() : null;
+function bindKits() {
+  kitList();
+  $('#kitSave').onclick = async () => {
+    const ks = await kits(), name = (window.prompt('Đặt tên cho bộ giao diện (vd: Kênh Cáo — khung xanh):', S.set.kit || '') || '').trim();
+    if (!name) return;
+    const i = ks.findIndex(k => k.name === name);
+    if (i >= 0 && !confirm(`Đã có bộ "${name}". Ghi đè bằng cài đặt hiện tại?`)) return;
+    const kit = { name, set: kitCopy(), frame: await idb.get('frame').catch(() => null) || null, logo: await idb.get('logo').catch(() => null) || null, at: Date.now() };
+    if (i >= 0) ks[i] = kit; else ks.push(kit);
+    try { await idb.set('kits', ks) } catch (e) { return toast('Không lưu được: ' + e.message) }
+    S.set.kit = name; saveSet(); await kitList(i >= 0 ? i : ks.length - 1); toast(`Đã lưu bộ "${name}"`);
+  };
+  $('#kitApply').onclick = async () => { const ks = await kits(), k = ks[+$('#kitSel').value]; if (!k) return; await kitApply(k); toast(`Đã áp bộ "${k.name}"`) };
+  $('#kitDel').onclick = async () => {
+    const ks = await kits(), i = +$('#kitSel').value; if (!ks[i] || !confirm(`Xoá bộ "${ks[i].name}"?`)) return;
+    const [k] = ks.splice(i, 1); await idb.set('kits', ks); if (S.set.kit === k.name) { S.set.kit = null; saveSet() } await kitList(); toast(`Đã xoá bộ "${k.name}"`);
+  };
+  $('#kitExport').onclick = async () => {
+    const ks = await kits(), k = ks[+$('#kitSel').value]; if (!k) return;
+    const out = { app: 'weekly-dich-video', v: 1, name: k.name, set: k.set, frame: k.frame ? await b2d(k.frame) : null, logo: k.logo ? await b2d(k.logo) : null };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+    a.download = 'bo-giao-dien-' + k.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.json';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  $('#kitImport').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.app !== 'weekly-dich-video' || !j.set || !j.name) throw new Error('File không phải bộ giao diện của công cụ này');
+      const set = Object.fromEntries(KIT_KEYS.filter(k => k in j.set).map(k => [k, j.set[k]]));
+      const isImg = d => d == null || /^data:image\//.test(d);
+      if (!isImg(j.frame) || !isImg(j.logo)) throw new Error('Ảnh trong file không hợp lệ');
+      const ks = await kits(); let name = String(j.name).slice(0, 60);
+      while (ks.some(k => k.name === name)) name += ' (nhập)';
+      ks.push({ name, set, frame: await d2b(j.frame), logo: await d2b(j.logo), at: Date.now() });
+      await idb.set('kits', ks); await kitList(ks.length - 1); toast(`Đã nhập bộ "${name}". Bấm Áp dụng để dùng.`, 3500);
+    } catch (er) { toast('Không nhập được: ' + er.message, 4000) }
+  };
+}
 
 /* ---------- đọc MP4 (mp4box) ---------- */
 const CH = 4 << 20;
@@ -905,7 +964,7 @@ async function geminiRetry(parts, sig, schema, say) {
     }
   }
 }
-function prompt(k, n, dur, prev) {
+function trPrompt(k, n, dur, prev) {
   const st = S.set;
   return `Bạn là biên dịch viên phụ đề chuyên nghiệp Trung → Việt cho kênh TikTok Việt (phim ngắn, truyện, đời sống).
 Đoạn âm thanh này là phần ${k + 1}/${n} của một video, dài ${dur.toFixed(1)} giây.
@@ -935,7 +994,7 @@ async function transcribe() {
       const [a, b] = parts[k], t0 = a / rate, dur = (b - a) / rate;
       const data = await b64(wavBlob(pcm.subarray(a, b), rate));
       let out;
-      try { out = await geminiRetry([{ inline_data: { mime_type: 'audio/wav', data } }, { text: prompt(k, parts.length, dur, prev) }], sig, SCHEMA, m => pg(`Phần ${k + 1}: ${m}`, null)) }
+      try { out = await geminiRetry([{ inline_data: { mime_type: 'audio/wav', data } }, { text: trPrompt(k, parts.length, dur, prev) }], sig, SCHEMA, m => pg(`Phần ${k + 1}: ${m}`, null)) }
       catch (e) { if (e.message === 'STOP') throw e; throw new Error(`Phần ${k + 1}: ${e.message}`) }
       const got = [];
       for (const x of Array.isArray(out) ? out : []) {

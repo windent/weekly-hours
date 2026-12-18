@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dịch video Trung → Việt</title>
 <meta name="theme-color" content="#16161b">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.3/dist/mp4box.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
 </head>
 <body>
 <header>
   <a class="back" href="../">← Weekly</a>
-  <h1>🎬 Dịch video Trung → Việt <span class="ver">v3.4</span></h1>
+  <h1>🎬 Dịch video Trung → Việt <span class="ver">v3.5</span></h1>
   <span class="save" id="savest"></span>
 </header>
 
@@ -95,6 +95,19 @@
       <section class="card">
         <h2><span class="num">3</span>Che chữ Trung, phụ đề &amp; khung kênh</h2>
         <div class="hint">Mọi thay đổi hiện ngay trên khung bên trái, đúng tỉ lệ video xuất ra.</div>
+        <div class="kitbox">
+          <div class="row tight"><b>📁 Bộ giao diện đã lưu</b><span class="hint" style="margin:0">khung, vị trí chữ, kiểu chữ, logo, watermark, màu</span></div>
+          <div class="row tight">
+            <select id="kitSel" class="mini" style="flex:1;min-width:160px" aria-label="Chọn bộ giao diện"></select>
+            <button class="sm" id="kitApply">Áp dụng</button>
+            <button class="ghost sm danger" id="kitDel">Xoá</button>
+          </div>
+          <div class="row tight">
+            <button class="ghost sm" id="kitSave">💾 Lưu cài đặt hiện tại thành bộ…</button>
+            <button class="ghost sm" id="kitExport">⬇ Xuất file</button>
+            <label class="file inline ghostbtn">⬆ Nhập file<input type="file" id="kitImport" accept=".json,application/json" hidden></label>
+          </div>
+        </div>
         <button class="ghost big" id="presetKenh" style="margin-top:4px">⚡ Áp nhanh kiểu khung kênh (thanh trên/dưới + phụ đề hộp đen in hoa)</button>
 
         <h3>Vùng che chữ Trung</h3>
@@ -263,6 +276,6 @@
   </div>
 </main>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
