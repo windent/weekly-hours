@@ -9,7 +9,12 @@ const DEF = {
   key: '', model: 'gemini-2.5-flash', style: STYLE_DEF, gloss: '',
   cover: { x: .12, y: .83, w: .76, h: .12 }, mode: 'blur', blur: 2, dim: 40, color: '#000000',
   tsize: 5.5, tcolor: '#ffffff', outline: true, bold: true, always: true,
-  audio: 'mute', q: 'auto', showZh: false
+  audio: 'mute', q: 'auto', showZh: false,
+  fit: true, vrate: 4.5, minSpd: .6, base: 1,
+  cover2: null, tstyle: 'outline', upper: false, boxColor: '#000000', boxOp: 85,
+  bars: { on: false, top: 7, bot: 12, color: '#14213d', line: true, lcolor: '#f4a261' },
+  logoPos: 'tr', logoSize: 12, wm: '', wmPos: 'br', wmOp: 70, disc: '', discSec: 15,
+  con: 100, sat: 100, bri: 100, zoom: 100, flip: false
 };
 const S = { set: load(), lines: [], file: null, url: null, pkey: null, dur: 0, cur: -1, drag: null, tr: null, ex: null };
 
@@ -86,10 +91,6 @@ function tidy(lines) {
   return lines;
 }
 const words = s => (String(s || '').trim().match(/\S+/g) || []).length;
-const maxW = l => Math.max(3, Math.floor((l.e - l.s) * 4.6));
-const isLong = l => words(l.vi) > maxW(l);
-const isBad = l => isLong(l) || !(l.vi || '').trim() || l.e - l.s < .4;
-const cpsTxt = l => `${l.ok ? '✓ ' : ''}${(l.e - l.s).toFixed(1)}s · ${words(l.vi)} chữ`;
 /* hoàn tác */
 const undoStack = [];
 function snap() { undoStack.push(JSON.stringify(S.lines)); if (undoStack.length > 30) undoStack.shift(); $('#undoBtn').disabled = false }
@@ -98,6 +99,63 @@ function undo() {
   S.lines = JSON.parse(undoStack.pop()); $('#undoBtn').disabled = !undoStack.length;
   renderLines(); saveLines(); draw(); toast('Đã hoàn tác');
 }
+
+/* ---------- khớp giọng đọc: ước tính thời lượng & bản đồ thời gian ---------- */
+const VSAMPLE = 'Tối hôm đó trời mưa rất to, tôi một mình đi bộ về nhà và nghe thấy tiếng ai đó gọi tên tôi.';
+function est(l) {
+  const w = words(l.vi); if (!w) return 0;
+  const p = (String(l.vi).match(/[,.;:!?…]/g) || []).length;
+  return w / (S.set.vrate || 4.5) + p * .12 + .15;
+}
+const capOf = l => (l.e - l.s) / (S.set.fit ? Math.min(S.set.minSpd, S.set.base || 1) : (S.set.base || 1));
+const maxW = l => Math.max(2, Math.floor((capOf(l) - .15) * (S.set.vrate || 4.5)));
+const isLong = l => est(l) > capOf(l) + .01;
+const isBad = l => isLong(l) || !(l.vi || '').trim() || l.e - l.s < .25;
+const cpsTxt = l => `${l.ok ? '✓ ' : ''}${(l.e - l.s).toFixed(1)}s · ${words(l.vi)} chữ · đọc ~${est(l).toFixed(1)}s`;
+// Bản đồ thời gian nguồn → thời gian video xuất. Câu nào giọng đọc dài hơn khoảng trống thì đoạn video đó chậm lại
+// (không chậm hơn mức "chậm tối đa"); ngoài các câu thì chạy theo tốc độ chung.
+function buildMap() {
+  const st = S.set, b = st.base || 1, ms = Math.min(st.minSpd || .6, b);
+  const D = Math.max(S.dur || 0, S.lines.length ? S.lines[S.lines.length - 1].e : 0);
+  const K = [[0, 0]]; let src = 0, out = 0, stretched = 0, over = 0;
+  for (const l of S.lines) {
+    if (l.s < src || l.e <= l.s) continue;
+    out += (l.s - src) / b; src = l.s; K.push([src, out]);
+    const sd = l.e - l.s; let od = sd / b;
+    if (st.fit) { const need = est(l); if (need > od) { stretched++; if (need > sd / ms) over++; od = Math.min(need, sd / ms) } }
+    out += od; src = l.e; K.push([src, out]);
+  }
+  if (D > src) { out += (D - src) / b; K.push([D, out]) }
+  return { K, D, out, stretched, over, ident: b === 1 && Math.abs(out - D) < .01 };
+}
+function mapT(M, t) {
+  const K = M.K; if (K.length < 2) return t / (S.set.base || 1);
+  if (t >= K[K.length - 1][0]) { const [a, b] = K[K.length - 1]; return b + (t - a) / (S.set.base || 1) }
+  let lo = 0, hi = K.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (K[m][0] <= t) lo = m; else hi = m }
+  const [s0, o0] = K[lo], [s1, o1] = K[hi];
+  return s1 > s0 ? o0 + (t - s0) * (o1 - o0) / (s1 - s0) : o0;
+}
+function fitInfo() {
+  const el = $('#fitInfo'); if (!el) return;
+  if (!S.lines.length) { el.textContent = 'Chưa có lời.'; return }
+  const M = buildMap(), d = M.out - M.D;
+  el.innerHTML = `Video xuất: <b>${fmt(M.D, false)} → ${fmt(M.out, false)}</b> (${d >= 0 ? '+' : ''}${M.D ? Math.round(d / M.D * 100) : 0}%) · ${M.stretched} câu được làm chậm cho kịp giọng`
+    + (M.over ? ` · <span class="long">${M.over} câu vẫn dài quá mức chậm tối đa — rút gọn ở bước 4</span>` : ' · <span class="ok">không câu nào bị chồng giọng</span>');
+}
+let fitT = 0; const fitLater = () => { clearTimeout(fitT); fitT = setTimeout(fitInfo, 300) };
+
+/* ---------- ảnh khung / logo (lưu trong IndexedDB) ---------- */
+const idb = (() => {
+  let p; const db = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('nm', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) }));
+  return {
+    get: async k => { const d = await db(); return new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error) }) },
+    set: async (k, v) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); v == null ? t.objectStore('kv').delete(k) : t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error) }) }
+  };
+})();
+const IMG = { frame: null, logo: null };
+async function loadImg(k) { try { const b = await idb.get(k); IMG[k] = b ? await createImageBitmap(b) : null } catch { IMG[k] = null } imgUI(); draw() }
+function imgUI() { for (const k of ['frame', 'logo']) { const e = $('#' + k + 'St'); if (e) e.textContent = IMG[k] ? `✓ đã có (${IMG[k].width}×${IMG[k].height})` : 'chưa có'; const d = $('#' + k + 'Del'); if (d) d.classList.toggle('hidden', !IMG[k]) } }
 
 /* ---------- vẽ khung hình (dùng chung cho xem trước & xuất) ---------- */
 function lineAt(t) {
@@ -109,12 +167,21 @@ function lineAt(t) {
 function nearLine(t) { const i = lineAt(t); if (i >= 0) return true; return lineAt(t + .25) >= 0 || lineAt(t - .25) >= 0 }
 
 function drawSource(ctx, src, W, H, rot) {
+  const st = S.set, z = (st.zoom || 100) / 100;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (!rot) { ctx.drawImage(src, 0, 0, W, H); return }
-  ctx.translate(W / 2, H / 2); ctx.rotate(rot * Math.PI / 180);
+  if (z < 1) { ctx.fillStyle = st.bars?.color || '#000'; ctx.fillRect(0, 0, W, H) }
+  const f = [];
+  if ((st.con ?? 100) !== 100) f.push(`contrast(${st.con}%)`);
+  if ((st.sat ?? 100) !== 100) f.push(`saturate(${st.sat}%)`);
+  if ((st.bri ?? 100) !== 100) f.push(`brightness(${st.bri}%)`);
+  ctx.filter = f.length ? f.join(' ') : 'none';
+  ctx.translate(W / 2, H / 2);
+  if (st.flip) ctx.scale(-1, 1);
+  if (z !== 1) ctx.scale(z, z);
+  if (rot) ctx.rotate(rot * Math.PI / 180);
   const sw = rot % 180 ? H : W, sh = rot % 180 ? W : H;
   ctx.drawImage(src, -sw / 2, -sh / 2, sw, sh);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = 'none';
 }
 function wrap(ctx, text, maxW) {
   const out = []; let cur = '';
@@ -125,35 +192,73 @@ function wrap(ctx, text, maxW) {
   if (cur) out.push(cur);
   return out;
 }
+const px = (c, W, H) => [Math.round(c.x * W), Math.round(c.y * H), Math.round(c.w * W), Math.round(c.h * H)];
+function coverRect(ctx, c, W, H, mode) {
+  const st = S.set, [rx, ry, rw, rh] = px(c, W, H); if (rw < 2 || rh < 2) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip();
+  if (mode === 'solid') { ctx.fillStyle = st.color; ctx.fillRect(rx, ry, rw, rh) }
+  else {
+    const b = Math.max(2, st.blur / 100 * Math.min(W, H) * 1.6), m = Math.ceil(b * 2);
+    const sx = Math.max(0, rx - m), sy = Math.max(0, ry - m), sw = Math.min(W, rx + rw + m) - sx, sh = Math.min(H, ry + rh + m) - sy;
+    ctx.filter = `blur(${b.toFixed(1)}px)`;
+    ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
+    ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
+    ctx.filter = 'none';
+    if (st.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${st.dim / 100})`; ctx.fillRect(rx, ry, rw, rh) }
+  }
+  ctx.restore();
+}
+function corner(pos, W, H, w, h, m) { return [pos[1] === 'l' ? m : W - m - w, pos[0] === 't' ? m : H - m - h] }
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})` }
 function render(ctx, src, W, H, t, o = {}) {
-  const st = S.set;
+  const st = S.set, tout = o.tout ?? t;
   ctx.filter = 'none'; ctx.globalAlpha = 1;
   drawSource(ctx, src, W, H, o.rot || 0);
   if (o.raw) return;
   const li = lineAt(t);
   const sample = li < 0 && o.sample ? SAMPLE_VI : '';
-  const c = st.cover, rx = Math.round(c.x * W), ry = Math.round(c.y * H), rw = Math.round(c.w * W), rh = Math.round(c.h * H);
-  if (rw < 2 || rh < 2) return;
+  // 1. che chữ Trung
   if (st.always || nearLine(t) || sample) {
-    ctx.save(); ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip();
-    if (st.mode === 'solid') { ctx.fillStyle = st.color; ctx.fillRect(rx, ry, rw, rh) }
-    else {
-      const b = Math.max(2, st.blur / 100 * Math.min(W, H) * 1.6), m = Math.ceil(b * 2);
-      const sx = Math.max(0, rx - m), sy = Math.max(0, ry - m), sw = Math.min(W, rx + rw + m) - sx, sh = Math.min(H, ry + rh + m) - sy;
-      ctx.filter = `blur(${b.toFixed(1)}px)`;
-      ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
-      ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
-      ctx.filter = 'none';
-      if (st.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${st.dim / 100})`; ctx.fillRect(rx, ry, rw, rh) }
-    }
-    ctx.restore();
+    if (st.mode !== 'none') coverRect(ctx, st.cover, W, H, st.mode);
+    if (st.cover2) coverRect(ctx, st.cover2, W, H, st.mode === 'none' ? 'solid' : st.mode);
   }
-  if ((li >= 0 && S.lines[li].vi) || sample) {
-    const text = sample || S.lines[li].vi.trim();
+  // 2. thanh khung trên/dưới + ảnh khung
+  const B = st.bars;
+  if (B?.on) {
+    const th = Math.round(B.top / 100 * H), bh = Math.round(B.bot / 100 * H), lw = Math.max(2, Math.round(H / 270));
+    ctx.fillStyle = B.color; if (th) ctx.fillRect(0, 0, W, th); if (bh) ctx.fillRect(0, H - bh, W, bh);
+    if (B.line) { ctx.fillStyle = B.lcolor; if (th) ctx.fillRect(0, th - lw, W, lw); if (bh) ctx.fillRect(0, H - bh, W, lw) }
+  }
+  if (IMG.frame) ctx.drawImage(IMG.frame, 0, 0, W, H);
+  // 3. logo, watermark
+  const m = Math.round(Math.min(W, H) * .025);
+  if (IMG.logo) {
+    const lw = Math.round(W * (st.logoSize || 12) / 100), lh = Math.round(lw * IMG.logo.height / IMG.logo.width);
+    const [x, y] = corner(st.logoPos || 'tr', W, H, lw, lh, m); ctx.drawImage(IMG.logo, x, y, lw, lh);
+  }
+  if ((st.wm || '').trim()) {
+    const fs = Math.round(H * .026); ctx.font = `700 ${fs}px Arial, sans-serif`; ctx.textBaseline = 'top';
+    const tw = ctx.measureText(st.wm).width; const [x, y] = corner(st.wmPos || 'br', W, H, tw, fs, m);
+    ctx.textAlign = 'left'; ctx.globalAlpha = (st.wmOp ?? 70) / 100; ctx.lineWidth = fs * .15; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
+    ctx.strokeText(st.wm, x, y); ctx.fillStyle = '#fff'; ctx.fillText(st.wm, x, y); ctx.globalAlpha = 1;
+  }
+  // 4. dòng cảnh báo đầu video
+  if ((st.disc || '').trim() && tout < (st.discSec ?? 15)) {
+    const fs = Math.round(H * .026), ls = st.disc.toUpperCase().split('\n');
+    ctx.font = `800 ${fs}px Arial, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    const x = m + fs * .6, y0 = (B?.on ? Math.round(B.top / 100 * H) : 0) + m;
+    ctx.fillStyle = '#e63946'; ctx.fillRect(m, y0, Math.max(3, fs * .25), ls.length * fs * 1.2);
+    ls.forEach((ln, i) => { ctx.lineWidth = fs * .2; ctx.strokeStyle = '#000'; ctx.strokeText(ln, x, y0 + i * fs * 1.2); ctx.fillStyle = '#fff'; ctx.fillText(ln, x, y0 + i * fs * 1.2) });
+  }
+  // 5. phụ đề Việt (trong vùng 1)
+  const [rx, ry, rw, rh] = px(st.cover, W, H);
+  if (((li >= 0 && S.lines[li].vi) || sample) && rw > 2 && rh > 2) {
+    let text = sample || S.lines[li].vi.trim(); if (st.upper) text = text.toLocaleUpperCase('vi');
+    const box = st.tstyle === 'box';
     let fs = st.tsize / 100 * Math.min(W, H), lines, lh;
     for (let k = 0; k < 6; k++) {
       ctx.font = `${st.bold ? 800 : 500} ${fs.toFixed(1)}px Arial, "Helvetica Neue", "Segoe UI", sans-serif`;
-      lines = wrap(ctx, text, rw * .94); lh = fs * 1.18;
+      lines = wrap(ctx, text, rw * (box ? .9 : .94)); lh = fs * (box ? 1.32 : 1.18);
       if (lines.length * lh <= rh * 1.05 || k === 5) break;
       fs *= .88;
     }
@@ -161,15 +266,22 @@ function render(ctx, src, W, H, t, o = {}) {
     const cx = rx + rw / 2, y0 = ry + rh / 2 - (lines.length - 1) * lh / 2;
     lines.forEach((ln, i) => {
       const y = y0 + i * lh;
-      if (st.outline) { ctx.lineWidth = fs * .18; ctx.strokeStyle = '#000'; ctx.strokeText(ln, cx, y) }
+      if (box) {
+        const tw = ctx.measureText(ln).width, pw = fs * .45, ph = lh * .5;
+        ctx.fillStyle = hexA(st.boxColor || '#000000', (st.boxOp ?? 85) / 100);
+        ctx.beginPath(); ctx.roundRect(cx - tw / 2 - pw, y - ph, tw + pw * 2, ph * 2, fs * .18); ctx.fill();
+      } else if (st.outline) { ctx.lineWidth = fs * .18; ctx.strokeStyle = '#000'; ctx.strokeText(ln, cx, y) }
       ctx.fillStyle = st.tcolor; ctx.fillText(ln, cx, y);
     });
   }
   if (o.guide) {
-    ctx.save(); ctx.setLineDash([10, 6]); ctx.lineWidth = Math.max(2, W / 360); ctx.strokeStyle = '#fe2c55';
-    ctx.strokeRect(rx, ry, rw, rh);
-    const hs = Math.max(12, W / 40); ctx.fillStyle = '#fe2c55'; ctx.fillRect(rx + rw - hs, ry + rh - hs, hs, hs);
-    ctx.restore();
+    const g = (c, col, on) => {
+      const [x, y, w, h] = px(c, W, H);
+      ctx.save(); ctx.setLineDash([10, 6]); ctx.lineWidth = Math.max(2, W / (on ? 360 : 600)); ctx.strokeStyle = col; ctx.strokeRect(x, y, w, h);
+      if (on) { const hs = Math.max(12, W / 40); ctx.fillStyle = col; ctx.fillRect(x + w - hs, y + h - hs, hs, hs) }
+      ctx.restore();
+    };
+    g(st.cover, '#fe2c55', (S.edit || 1) === 1); if (st.cover2) g(st.cover2, '#22c3ee', S.edit === 2);
   }
 }
 
@@ -192,12 +304,13 @@ function demoFrame() {
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = '#000';
   x.strokeText('我们今天一起去吃一顿好吃的吧，大家', W / 2, 955); x.fillStyle = '#fff'; x.fillText('我们今天一起去吃一顿好吃的吧，大家', W / 2, 955);
   x.font = '600 34px sans-serif'; x.fillStyle = 'rgba(255,255,255,.7)'; x.textAlign = 'right'; x.fillText('抖音 @xiaomei', W - 40, 60);
+  x.font = '700 52px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Noto Serif CJK SC",sans-serif'; x.textAlign = 'center'; x.fillStyle = '#fff'; x.strokeText('两小时前', W / 2, 130); x.fillText('两小时前', W / 2, 130);
   x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '600 30px sans-serif'; x.fillText('KHUNG MẪU 1920×1080 — chọn video để xem trên video thật', 40, 60);
   return demo = c;
 }
 function sizeInfo(W, H) {
   const c = S.set.cover;
-  $('#sizeInfo').innerHTML = `Khung ${W}×${H} · vùng che <b>${Math.round(c.w * W)}×${Math.round(c.h * H)} px</b> (${Math.round(c.w * 100)}% ngang × ${Math.round(c.h * 100)}% cao) · chữ Việt cao khoảng <b>${Math.round(S.lastFs || 0)} px</b>`;
+  $('#sizeInfo').innerHTML = `Khung ${W}×${H} · vùng chữ <b>${Math.round(c.w * W)}×${Math.round(c.h * H)} px</b> (${Math.round(c.w * 100)}% ngang × ${Math.round(c.h * 100)}% cao) · chữ Việt cao khoảng <b>${Math.round(S.lastFs || 0)} px</b>`;
 }
 function draw() {
   if (!S.file) {
@@ -232,10 +345,10 @@ function seekTo(t) { vid.currentTime = Math.min(Math.max(0, t + .01), S.dur || t
 // kéo vẽ / di chuyển / đổi cỡ vùng che
 function ptr(e) { const r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, r } }
 pv.addEventListener('pointerdown', e => {
-  const p = ptr(e), c = S.set.cover, hs = 18 / p.r.width;
+  const key = S.edit === 2 && S.set.cover2 ? 'cover2' : 'cover', p = ptr(e), c = S.set[key], hs = 18 / p.r.width;
   const inR = p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h;
   const corner = Math.abs(p.x - (c.x + c.w)) < hs * 1.4 && Math.abs(p.y - (c.y + c.h)) < hs * 1.4 * p.r.width / p.r.height;
-  S.drag = { kind: corner ? 'size' : inR ? 'move' : 'new', p0: p, c0: { ...c } };
+  S.drag = { key, kind: corner ? 'size' : inR ? 'move' : 'new', p0: p, c0: { ...c } };
   pv.setPointerCapture(e.pointerId); e.preventDefault();
 });
 pv.addEventListener('pointermove', e => {
@@ -247,12 +360,12 @@ pv.addEventListener('pointermove', e => {
     c.x = Math.min(c.x, 1 - c.w); c.y = Math.min(c.y, 1 - c.h);
   } else if (d.kind === 'size') c = { ...c0, w: Math.max(.03, cl(p.x) - c0.x), h: Math.max(.015, cl(p.y) - c0.y) };
   else { const x1 = cl(d.p0.x), y1 = cl(d.p0.y), x2 = cl(p.x), y2 = cl(p.y); c = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.max(.03, Math.abs(x2 - x1)), h: Math.max(.015, Math.abs(y2 - y1)) } }
-  S.set.cover = c; draw();
+  S.set[d.key] = c; draw();
 });
 const endDrag = () => { if (S.drag) { S.drag = null; saveSet(); draw() } };
 pv.addEventListener('pointerup', endDrag); pv.addEventListener('pointercancel', endDrag);
 document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
-  S.set.cover = { bottom: { x: .12, y: .83, w: .76, h: .12 }, band: { x: 0, y: .8, w: 1, h: .2 }, mid: { x: .12, y: .7, w: .76, h: .13 }, top: { x: .12, y: .04, w: .76, h: .12 } }[b.dataset.preset];
+  S.set[S.edit === 2 && S.set.cover2 ? 'cover2' : 'cover'] = { bottom: { x: .12, y: .83, w: .76, h: .12 }, band: { x: 0, y: .8, w: 1, h: .2 }, mid: { x: .12, y: .7, w: .76, h: .13 }, top: { x: .12, y: .04, w: .76, h: .12 } }[b.dataset.preset];
   saveSet(); draw();
 });
 
@@ -300,11 +413,12 @@ function renderLines() {
       <span class="cps">${cpsTxt(l)}</span></div>
     <div class="tx">${l.zh ? `<div class="zh">${esc(l.zh)}</div>` : ''}<textarea rows="1">${esc(l.vi)}</textarea></div></div>`).join('');
   box.querySelectorAll('textarea').forEach(fit);
-  S.cur = -1; markCur();
+  S.cur = -1; markCur(); fitLater();
 }
 function fit(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px' }
 function rowInfo(el) { const r = el.closest('.ln'); return r ? { r, i: +r.dataset.i } : null }
 function refreshRow(r, i) {
+  fitLater();
   const l = S.lines[i]; r.classList.toggle('long', isLong(l));
   r.querySelector('.cps').textContent = cpsTxt(l);
 }
@@ -349,7 +463,10 @@ $('#clrLines').onclick = () => { if (S.lines.length && confirm('Xoá toàn bộ 
 $('#zhChk').onchange = e => { S.set.showZh = e.target.checked; saveSet(); box.classList.toggle('nozh', !e.target.checked) };
 function dlSRT() {
   if (!S.lines.some(l => (l.vi || '').trim())) return toast('Chưa có lời tiếng Việt để xuất');
-  const b = new Blob(['\uFEFF' + toSRT(tidy(S.lines.map(l => ({ ...l }))))], { type: 'application/x-subrip' });
+  S.lines = tidy(S.lines);
+  const M = buildMap(), out = S.lines.map(l => ({ ...l, s: mapT(M, l.s), e: mapT(M, l.e) }));
+  const b = new Blob(['\uFEFF' + toSRT(out)], { type: 'application/x-subrip' });
+  if (!M.ident) toast('SRT đã khớp theo video xuất (đã giãn cho kịp giọng). Nhớ dùng với video xuất từ cùng cài đặt này.', 4500);
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = base() + '_vi.srt'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -465,29 +582,76 @@ Trả về mảng JSON {i, vi} với i là số thứ tự giữ nguyên.` }], S
 };
 
 /* ---------- cài đặt che chữ ---------- */
+const getK = k => k.split('.').reduce((o, x) => o?.[x], S.set);
+function setK(k, v) { const p = k.split('.'); let o = S.set; for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = { ...(o[p[i]] || {}) }; o[p[p.length - 1]] = v }
+const LINE_KEYS = ['vrate', 'minSpd', 'base', 'fit'];
+function syncUI() {
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const v = getK(el.dataset.k);
+    if (el.type === 'checkbox') el.checked = !!v; else if (document.activeElement !== el) el.value = v ?? '';
+    const val = el.closest('label')?.querySelector('.val');
+    if (val && el.type === 'range') val.textContent = (+el.value).toLocaleString('vi') + (val.dataset.u || '');
+  });
+  document.querySelectorAll('[data-seg]').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(getK(g.dataset.seg)))));
+  document.querySelectorAll('[data-show]').forEach(el => {
+    const [k, v] = el.dataset.show.split('='), cur = getK(k);
+    el.classList.toggle('hidden', v === undefined ? !cur : String(cur) !== v);
+  });
+  $('#editSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === (S.edit || 1)));
+  $('#delCover2').classList.toggle('hidden', !S.set.cover2);
+}
+let lineT = 0;
 function bindSettings() {
   const st = S.set;
   for (const id of ['key', 'model', 'style', 'gloss']) {
     const el = $('#' + id); el.value = st[id] || '';
     el.addEventListener('change', () => { st[id] = el.value.trim() || (id === 'model' ? DEF.model : id === 'style' ? STYLE_DEF : ''); if (id !== 'key' && id !== 'gloss') el.value = st[id]; saveSet() });
   }
-  for (const id of ['blur', 'dim', 'tsize', 'color', 'tcolor']) {
-    const el = $('#' + id); el.value = st[id];
-    el.addEventListener('input', () => { st[id] = el.type === 'range' ? +el.value : el.value; saveSet(); draw() });
-  }
-  for (const id of ['outline', 'bold', 'always']) {
-    const el = $('#' + id); el.checked = st[id];
-    el.addEventListener('change', () => { st[id] = el.checked; saveSet(); draw() });
-  }
   for (const id of ['audio', 'q']) { const el = $('#' + id); el.value = st[id]; el.onchange = () => { st[id] = el.value; saveSet() } }
   $('#zhChk').checked = st.showZh; $('#rate').value = st.rate || '1';
-  const seg = $('#modeSeg'), upd = () => {
-    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === st.mode));
-    $('#blurL').classList.toggle('hidden', st.mode !== 'blur'); $('#dimL').classList.toggle('hidden', st.mode !== 'blur');
-    $('#colorL').classList.toggle('hidden', st.mode !== 'solid');
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k, ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(ev, () => {
+      const v = el.type === 'checkbox' ? el.checked : (el.type === 'range' || el.tagName === 'SELECT' && !isNaN(+el.value) && el.value !== '') ? +el.value : el.value;
+      setK(k, v); saveSet(); syncUI(); draw(); fitLater();
+      if (LINE_KEYS.includes(k)) { clearTimeout(lineT); lineT = setTimeout(renderLines, 250) }
+    });
+  });
+  document.querySelectorAll('[data-seg]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (!b) return; setK(g.dataset.seg, b.dataset.v); saveSet(); syncUI(); draw() });
+  $('#editSeg').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S.edit = +b.dataset.v;
+    if (S.edit === 2 && !S.set.cover2) { S.set.cover2 = { x: .35, y: .06, w: .3, h: .1 }; saveSet(); toast('Đã thêm vùng che 2 (xanh). Kéo trên khung để đặt đúng chỗ chữ Trung.') }
+    syncUI(); draw();
   };
-  seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; st.mode = b.dataset.v; upd(); saveSet(); draw() };
-  upd();
+  $('#delCover2').onclick = () => { S.set.cover2 = null; S.edit = 1; saveSet(); syncUI(); draw() };
+  $('#presetKenh').onclick = () => {
+    Object.assign(S.set, {
+      mode: 'none', tstyle: 'box', upper: true, bold: true, tcolor: '#ffffff', boxColor: '#000000', boxOp: 85, tsize: 3.4,
+      cover: { x: .08, y: .865, w: .84, h: .12 }, bars: { on: true, top: 7, bot: 15, color: '#14213d', line: true, lcolor: '#f4a261' }
+    });
+    if (!S.set.wm) S.set.wm = 'YTB: TÊN KÊNH';
+    if (!S.set.disc) S.set.disc = 'Nội dung video chỉ là hư cấu, không có thật\nKhông bắt chước hay làm theo';
+    S.edit = 1; saveSet(); syncUI(); draw();
+    toast('Đã áp kiểu khung kênh. Nếu chữ Trung chưa bị che hết: tăng "Thanh dưới" hoặc thêm vùng che.', 4500);
+  };
+  $('#cfReset').onclick = () => { Object.assign(S.set, { con: 100, sat: 100, bri: 100, zoom: 100, flip: false }); saveSet(); syncUI(); draw() };
+  for (const k of ['frame', 'logo']) {
+    $('#' + k + 'In').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { await idb.set(k, f); await loadImg(k); toast(k === 'frame' ? 'Đã thêm ảnh khung' : 'Đã thêm logo') } catch (er) { toast('Không lưu được ảnh: ' + er.message) }
+    };
+    $('#' + k + 'Del').onclick = async () => { await idb.set(k, null); await loadImg(k) };
+  }
+  $('#vsample').textContent = VSAMPLE;
+  $('#vcopy').onclick = () => navigator.clipboard.writeText(VSAMPLE).then(() => toast('Đã copy câu mẫu'), () => toast('Không copy được, hãy bôi đen và copy tay'));
+  $('#vcal').onclick = () => {
+    const sec = parseFloat(String($('#vsec').value).replace(',', '.'));
+    const p = (VSAMPLE.match(/[,.;:!?…]/g) || []).length, w = words(VSAMPLE), r = w / (sec - p * .12 - .15);
+    if (!isFinite(r) || r < 1.5 || r > 10) return toast('Số giây không hợp lệ');
+    S.set.vrate = Math.round(r * 10) / 10; saveSet(); syncUI(); renderLines(); toast(`Tốc độ giọng: ${S.set.vrate} chữ/giây`);
+  };
+  syncUI(); loadImg('frame'); loadImg('logo');
 }
 
 /* ---------- đọc MP4 (mp4box) ---------- */
@@ -728,8 +892,10 @@ async function exportVideo() {
   const pg = progUI('#exProg'); pg('Đang chuẩn bị…', 0);
   let dec, enc, mux, fail = null, n = 0, firstTs = null, lastT = 0, W, H, rot = 0, gop = 60;
   const t0 = performance.now();
-  const keep = S.set.audio === 'keep';
-  let oc, octx, aFirst = true, aCfg = null, aId = -1;
+  const M = buildMap();
+  const keep = S.set.audio === 'keep' && M.ident;
+  if (S.set.audio === 'keep' && !M.ident) toast('Video có giãn tốc độ nên không giữ được tiếng gốc — xuất không lời.', 4000);
+  let oc, octx, aFirst = true, aCfg = null, aId = -1, fd = 1e6 / 30, nextOut = 0;
   try {
     if (fh) ws = await fh.createWritable();
     const info = await demux(S.file, {
@@ -747,7 +913,7 @@ async function exportVideo() {
         const sc = Math.min(1, (S.set.q === 'fast' ? 1280 : 1920) / Math.max(dw, dh));
         W = Math.round(dw * sc / 2) * 2; H = Math.round(dh * sc / 2) * 2;
         const fps = Math.min(60, Math.max(10, v.nb_samples / (v.movie_duration / i.timescale || v.duration / v.timescale) || 30));
-        gop = Math.round(fps * 2);
+        gop = Math.round(fps * 2); fd = 1e6 / Math.round(fps);
         const k = { auto: .11, fast: .1, high: .2, small: .06 }[S.set.q] || .11;
         const ecfg = await pickCodec(W, H, Math.round(fps), Math.round(Math.min(20e6, Math.max(1.5e6, W * H * fps * k))));
         const dcfg = { codec: v.codec, codedWidth: v.video.width, codedHeight: v.video.height, description: trakDesc(mp, v.id) };
@@ -771,9 +937,13 @@ async function exportVideo() {
               if (fail || sig.stop) return;
               if (firstTs == null) firstTs = f.timestamp;
               const t = (f.timestamp - firstTs) / 1e6; lastT = t;
-              render(octx, f, W, H, t, { rot });
-              const nf = new VideoFrame(oc, { timestamp: f.timestamp - firstTs, duration: f.duration || undefined });
-              enc.encode(nf, { keyFrame: n % gop === 0 }); nf.close(); n++;
+              const dt = (f.duration || fd) / 1e6, o0 = mapT(M, t), o1 = mapT(M, t + dt) * 1e6;
+              render(octx, f, W, H, t, { rot, tout: o0 });
+              // Đoạn được làm chậm: lặp lại khung hình để video xuất vẫn đều khung/giây.
+              while (nextOut < o1 - 1) {
+                const nf = new VideoFrame(oc, { timestamp: Math.round(nextOut), duration: Math.round(fd) });
+                enc.encode(nf, { keyFrame: n % gop === 0 }); nf.close(); n++; nextOut += fd;
+              }
             } catch (e) { fail = e } finally { f.close() }
           }, error: e => fail = e
         });

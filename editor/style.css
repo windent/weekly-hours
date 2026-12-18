@@ -84,3 +84,10 @@ summary{cursor:pointer;color:#bbb;font-size:14px}
 #revVi.longb{border-color:#c77a1a}
 select.mini{width:auto;padding:5px 8px;font-size:13px;margin:0}
 input.mini{flex:1;min-width:120px;padding:6px 8px;font-size:13px;margin:0}
+
+h3{font-size:14px;color:#ddd;margin:16px 0 6px;padding-top:12px;border-top:1px solid #2a2a33}
+.val{color:#fff;font-weight:600;margin-left:4px;font-size:13px}
+.fitbox{background:#141a14;border:1px solid #2a5a35;border-radius:10px;padding:8px 12px;margin-bottom:8px}
+.vsample{background:#101014;border:1px dashed #3a3a45;border-radius:8px;padding:8px 10px;font-size:14px;color:#ddd;margin:6px 0}
+.ok{color:#7c7}
+details>summary{margin:10px 0 4px}

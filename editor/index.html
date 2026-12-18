@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dịch video Trung → Việt</title>
 <meta name="theme-color" content="#16161b">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.3/dist/mp4box.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
 </head>
 <body>
 <header>
   <a class="back" href="../">← Weekly</a>
-  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.3</span></h1>
+  <h1>🎬 Dịch video Trung → Việt <span class="ver">v3.0</span></h1>
   <span class="save" id="savest"></span>
 </header>
 
@@ -91,28 +91,82 @@
       </section>
 
       <section class="card">
-        <h2><span class="num">3</span>Che chữ Trung &amp; chữ Việt</h2>
+        <h2><span class="num">3</span>Che chữ Trung, phụ đề &amp; khung kênh</h2>
         <div class="hint">Mọi thay đổi hiện ngay trên khung bên trái, đúng tỉ lệ video xuất ra.</div>
-        <div class="seg" id="modeSeg">
-          <button data-v="blur">Làm mờ</button>
-          <button data-v="solid">Nền màu</button>
+        <button class="ghost big" id="presetKenh" style="margin-top:4px">⚡ Áp nhanh kiểu khung kênh (thanh trên/dưới + phụ đề hộp đen in hoa)</button>
+
+        <h3>Vùng che chữ Trung</h3>
+        <div class="seg" data-seg="mode">
+          <button data-v="blur">Làm mờ</button><button data-v="solid">Nền màu</button><button data-v="none">Không che</button>
         </div>
         <div class="grid2">
-          <label id="blurL">Độ mờ <input type="range" id="blur" min="0.5" max="5" step="0.1"></label>
-          <label id="dimL">Tối nền <input type="range" id="dim" min="0" max="90" step="1"></label>
-          <label id="colorL" class="hidden">Màu nền <input type="color" id="color"></label>
-          <label>Cỡ chữ <input type="range" id="tsize" min="2.5" max="10" step="0.1"></label>
-          <label>Màu chữ <input type="color" id="tcolor"></label>
+          <label data-show="mode=blur">Độ mờ <b class="val"></b><input type="range" data-k="blur" min="0.5" max="5" step="0.1"></label>
+          <label data-show="mode=blur">Tối nền <b class="val" data-u="%"></b><input type="range" data-k="dim" min="0" max="90" step="1"></label>
+          <label data-show="mode=solid">Màu nền che <input type="color" data-k="color"></label>
         </div>
-        <label class="check"><input type="checkbox" id="outline"> Viền đen quanh chữ</label>
-        <label class="check"><input type="checkbox" id="bold"> Chữ đậm</label>
-        <label class="check"><input type="checkbox" id="always"> Che suốt video (bỏ chọn = chỉ che khi đang có lời)</label>
-        <div class="row tight"><span class="hint">Vùng che:</span>
+        <label class="check"><input type="checkbox" data-k="always"> Che suốt video (bỏ chọn = chỉ che khi đang có lời)</label>
+        <div class="row tight"><span class="hint">Đang chỉnh trên khung:</span>
+          <div class="seg" id="editSeg"><button data-v="1">🟥 Vùng chữ / che 1</button><button data-v="2">🟦 Vùng che 2</button></div>
+          <button class="ghost sm danger hidden" id="delCover2">Xoá vùng 2</button>
+        </div>
+        <div class="row tight"><span class="hint">Đặt nhanh:</span>
           <button class="ghost sm" data-preset="bottom">Phụ đề dưới</button>
           <button class="ghost sm" data-preset="band">Cả dải dưới</button>
           <button class="ghost sm" data-preset="mid">Giữa-dưới</button>
           <button class="ghost sm" data-preset="top">Trên cùng</button>
         </div>
+        <div class="hint">Vùng 2 dùng để che thêm chữ Trung ở chỗ khác (ví dụ chữ cảnh phim ở trên). Phụ đề Việt luôn nằm trong vùng 1.</div>
+
+        <h3>Phụ đề tiếng Việt</h3>
+        <div class="seg" data-seg="tstyle"><button data-v="outline">Chữ viền đen</button><button data-v="box">Hộp nền (kiểu Cáo Hồi Hộp)</button></div>
+        <div class="grid2">
+          <label>Cỡ chữ <b class="val"></b><input type="range" data-k="tsize" min="2" max="10" step="0.1"></label>
+          <label>Màu chữ <input type="color" data-k="tcolor"></label>
+          <label data-show="tstyle=box">Màu hộp <input type="color" data-k="boxColor"></label>
+          <label data-show="tstyle=box">Độ đậm hộp <b class="val" data-u="%"></b><input type="range" data-k="boxOp" min="20" max="100" step="1"></label>
+        </div>
+        <label class="check"><input type="checkbox" data-k="upper"> CHỮ IN HOA</label>
+        <label class="check"><input type="checkbox" data-k="bold"> Chữ đậm</label>
+        <label class="check" data-show="tstyle=outline"><input type="checkbox" data-k="outline"> Viền đen quanh chữ</label>
+
+        <details>
+          <summary>🏷 Khung kênh, logo, watermark, dòng cảnh báo</summary>
+          <label class="check"><input type="checkbox" data-k="bars.on"> Thanh khung trên &amp; dưới</label>
+          <div class="grid2" data-show="bars.on">
+            <label>Thanh trên <b class="val" data-u="%"></b><input type="range" data-k="bars.top" min="0" max="20" step="0.5"></label>
+            <label>Thanh dưới <b class="val" data-u="%"></b><input type="range" data-k="bars.bot" min="0" max="25" step="0.5"></label>
+            <label>Màu thanh <input type="color" data-k="bars.color"></label>
+            <label>Màu đường viền <input type="color" data-k="bars.lcolor"></label>
+          </div>
+          <label class="check" data-show="bars.on"><input type="checkbox" data-k="bars.line"> Đường viền màu ở mép thanh</label>
+          <div class="row tight"><label class="file inline">Ảnh khung PNG (trong suốt, 1920×1080) <input type="file" id="frameIn" accept="image/png,image/webp"></label>
+            <span class="tag" id="frameSt">chưa có</span><button class="ghost sm danger hidden" id="frameDel">Xoá</button></div>
+          <div class="row tight"><label class="file inline">Logo kênh (PNG) <input type="file" id="logoIn" accept="image/*"></label>
+            <span class="tag" id="logoSt">chưa có</span><button class="ghost sm danger hidden" id="logoDel">Xoá</button></div>
+          <div class="grid2">
+            <label>Vị trí logo <select data-k="logoPos"><option value="tr">Trên phải</option><option value="tl">Trên trái</option><option value="br">Dưới phải</option><option value="bl">Dưới trái</option></select></label>
+            <label>Cỡ logo <b class="val" data-u="%"></b><input type="range" data-k="logoSize" min="4" max="30" step="0.5"></label>
+          </div>
+          <label>Watermark chữ <input type="text" data-k="wm" placeholder="YTB: TÊN KÊNH"></label>
+          <div class="grid2">
+            <label>Vị trí watermark <select data-k="wmPos"><option value="br">Dưới phải</option><option value="bl">Dưới trái</option><option value="tr">Trên phải</option><option value="tl">Trên trái</option></select></label>
+            <label>Độ rõ <b class="val" data-u="%"></b><input type="range" data-k="wmOp" min="15" max="100" step="1"></label>
+          </div>
+          <label>Dòng cảnh báo đầu video (mỗi dòng 1 ý)<textarea data-k="disc" rows="2" placeholder="Nội dung video chỉ là hư cấu, không có thật&#10;Không bắt chước hay làm theo"></textarea></label>
+          <label>Hiện trong <b class="val" data-u=" giây"></b><input type="range" data-k="discSec" min="3" max="60" step="1"></label>
+        </details>
+
+        <details>
+          <summary>🎨 Màu &amp; khung hình</summary>
+          <div class="grid2">
+            <label>Tương phản <b class="val" data-u="%"></b><input type="range" data-k="con" min="70" max="150" step="1"></label>
+            <label>Độ đậm màu <b class="val" data-u="%"></b><input type="range" data-k="sat" min="50" max="180" step="1"></label>
+            <label>Độ sáng <b class="val" data-u="%"></b><input type="range" data-k="bri" min="70" max="130" step="1"></label>
+            <label>Phóng to <b class="val" data-u="%"></b><input type="range" data-k="zoom" min="80" max="130" step="1"></label>
+          </div>
+          <label class="check"><input type="checkbox" data-k="flip"> Lật ngang hình</label>
+          <button class="ghost sm" id="cfReset">Đặt lại màu &amp; khung hình</button>
+        </details>
       </section>
 
       <section class="card">
@@ -153,6 +207,24 @@
 
       <section class="card">
         <h2><span class="num">5</span>Xuất video</h2>
+        <div class="fitbox">
+          <label class="check"><b><input type="checkbox" data-k="fit"> Khớp giọng đọc — chống chồng giọng</b></label>
+          <div class="hint">Câu nào giọng đọc tiếng Việt dài hơn khoảng trống thì công cụ làm chậm riêng đoạn video đó cho vừa. File SRT tải về cũng giãn theo, nên giọng CapCut vừa khít từng câu.</div>
+          <div class="grid2">
+            <label>Tốc độ giọng đọc <b class="val" data-u=" chữ/giây"></b><input type="range" data-k="vrate" min="2.5" max="7" step="0.1"></label>
+            <label data-show="fit">Chậm tối đa <b class="val" data-u="×"></b><input type="range" data-k="minSpd" min="0.4" max="1" step="0.05"></label>
+            <label>Tốc độ chung của video <select data-k="base"><option value="1">1× (giữ nguyên)</option><option value="0.95">0.95×</option><option value="0.9">0.9×</option><option value="0.85">0.85×</option><option value="0.8">0.8×</option></select></label>
+          </div>
+          <details>
+            <summary>Đo tốc độ giọng "Cô gái hoạt ngôn" cho chính xác</summary>
+            <div class="hint">1. Copy câu mẫu bên dưới, dán vào CapCut rồi chuyển thành giọng nói bằng giọng bạn dùng.<br>2. Xem đoạn giọng dài mấy giây, nhập vào ô và bấm Tính.</div>
+            <div class="vsample" id="vsample"></div>
+            <div class="row tight"><button class="ghost sm" id="vcopy">Copy câu mẫu</button>
+              <input type="text" id="vsec" class="mini" placeholder="Số giây, vd 5.2" inputmode="decimal" style="max-width:150px">
+              <button class="sm" id="vcal">Tính</button></div>
+          </details>
+          <div class="hint" id="fitInfo"></div>
+        </div>
         <div class="grid2">
           <label>Âm thanh
             <select id="audio">
@@ -172,16 +244,16 @@
         <button class="big" id="exBtn" disabled>🎬 Xuất video đã che chữ + phụ đề Việt</button>
         <div class="prog hidden" id="exProg"><div class="bar"><i></i></div><span class="ptxt"></span><button class="ghost sm" id="exStop">Dừng</button></div>
         <div id="exDone"></div>
-        <button class="ghost big" id="srtBtn2">⬇ Tải file SRT (để lồng giọng trong CapCut)</button>
+        <button class="ghost big" id="srtBtn2">⬇ Tải file SRT (khớp với video xuất, để lồng giọng trong CapCut)</button>
 
         <details class="guide" open>
           <summary>Lồng giọng "Cô gái hoạt ngôn" trong CapCut</summary>
           <ol>
-            <li>Mở CapCut trên máy tính, nhập video <b>…_vi.mp4</b> vừa xuất.</li>
+            <li>Mở CapCut trên máy tính, nhập video <b>…_vi.mp4</b> vừa xuất. Dùng đúng file SRT tải cùng lúc với video này, vì thời gian đã được giãn cho khớp.</li>
             <li>Vào <b>Văn bản → Phụ đề cục bộ</b> (Local captions), nhập file <b>.srt</b>. Phụ đề sẽ khớp đúng thời gian.</li>
             <li>Chọn tất cả đoạn phụ đề → mục <b>Chuyển văn bản thành giọng nói</b> → chọn <b>Cô gái hoạt ngôn</b> → Áp dụng.</li>
             <li>Ẩn track phụ đề (bấm biểu tượng con mắt) vì chữ đã có sẵn trên video, chỉ giữ track giọng.</li>
-            <li>Câu nào giọng dài hơn khoảng trống: tăng tốc riêng đoạn giọng đó, hoặc sửa câu ngắn lại ở bước 4 rồi tải SRT lại.</li>
+            <li>Nếu vẫn có câu bị chồng: đo lại tốc độ giọng ở mục Khớp giọng đọc, hoặc rút gọn câu đó ở bước 4, rồi xuất lại.</li>
           </ol>
           <div class="hint">Tên mục có thể hơi khác tuỳ phiên bản CapCut.</div>
         </details>
@@ -190,6 +262,6 @@
   </div>
 </main>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
