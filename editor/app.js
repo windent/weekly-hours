@@ -110,7 +110,7 @@ const VSAMPLES = [
   'Em gái tôi biến mất rồi!',
   'Ông ấy nhìn tôi, cười nhạt, rồi chậm rãi nói rằng cái nồi này không phải để nấu cơm.'
 ];
-const pauses = t => (String(t).trim().replace(/[.!?…]+["'”’)\]]*\s*$/, '').match(/[,;:.!?…]+/g) || []).length;
+const pauses = t => (String(t).trim().replace(/[\s,;:.!?…\-–—"'”’)\]]+$/, '').match(/[,;:.!?…]+/g) || []).length;
 function est(l) {
   const w = words(l.vi); if (!w) return 0;
   return (S.set.vlead ?? .48) + w / (S.set.vrate || 6.1) + pauses(l.vi) * (S.set.vpause ?? .43);
@@ -418,7 +418,7 @@ function renderLines() {
   if (!rows.length) { box.innerHTML = '<div class="empty">🎉 Không còn câu nào cần sửa.</div>'; return }
   box.innerHTML = rows.map(([l, i]) => `<div class="ln${isLong(l) ? ' long' : ''}" data-i="${i}">
     <div class="tm"><input class="ts" value="${fmt(l.s)}" aria-label="Bắt đầu"><input class="te" value="${fmt(l.e)}" aria-label="Kết thúc">
-      <div class="act"><button data-a="go" title="Xem câu này">▶</button><button data-a="del" title="Xoá câu">✕</button></div>
+      <div class="act"><button data-a="go" title="Xem câu này">▶</button><button data-a="mg" title="Gộp với câu sau">⤵</button><button data-a="del" title="Xoá câu">✕</button></div>
       <span class="cps">${cpsTxt(l)}</span></div>
     <div class="tx">${l.zh ? `<div class="zh">${esc(l.zh)}</div>` : ''}<textarea rows="1">${esc(l.vi)}</textarea></div></div>`).join('');
   box.querySelectorAll('textarea').forEach(fit);
@@ -450,6 +450,7 @@ box.addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const x = rowInfo(b);
   if (b.dataset.a === 'go') { seekTo(S.lines[x.i].s); vid.pause() }
+  if (b.dataset.a === 'mg') { if (mergeNext(x.i)) { renderLines(); draw(); toast('Đã gộp với câu sau') } }
   if (b.dataset.a === 'del') { snap(); S.lines.splice(x.i, 1); renderLines(); saveLines(); draw() }
 });
 box.addEventListener('focusin', e => { const x = rowInfo(e.target); if (x && e.target.tagName === 'TEXTAREA' && vid.paused && Math.abs(vid.currentTime - S.lines[x.i].s) > .05 && lineAt(vid.currentTime) !== x.i) seekTo(S.lines[x.i].s) });
@@ -534,6 +535,21 @@ $('#revPrev').onclick = () => revGo(S.rev.pos - 1);
 $('#revSkip').onclick = () => revGo(S.rev.pos + 1);
 $('#revPlayB').onclick = revPlay;
 $('#revOk').onclick = () => { const i = S.rev.list[S.rev.pos]; S.lines[i].ok = true; saveLines(); const r = box.querySelector(`.ln[data-i="${i}"] .cps`); if (r) r.textContent = cpsTxt(S.lines[i]); revGo(S.rev.pos + 1) };
+function mergeNext(i) {
+  const a = S.lines[i], b = S.lines[i + 1];
+  if (!b) { toast('Đây là câu cuối, không có câu sau để gộp'); return false }
+  if (b.s - a.e > 1.5 && !confirm(`Câu sau cách ${(b.s - a.e).toFixed(1)} giây. Vẫn gộp?`)) return false;
+  snap();
+  a.vi = [a.vi, b.vi].map(x => (x || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+  a.zh = [a.zh, b.zh].filter(Boolean).join(''); a.e = Math.max(a.e, b.e); a.ok = false;
+  S.lines.splice(i + 1, 1); saveLines(); return true;
+}
+$('#revMerge').onclick = () => {
+  const R = S.rev, i = R.list[R.pos];
+  if (!mergeNext(i)) return;
+  R.list = R.list.filter(x => x !== i + 1).map(x => x > i + 1 ? x - 1 : x);
+  renderLines(); revGo(R.pos); toast('Đã gộp với câu sau');
+};
 $('#revDel').onclick = () => {
   const R = S.rev, i = R.list[R.pos]; snap(); S.lines.splice(i, 1);
   R.list = R.list.filter(x => x !== i).map(x => x > i ? x - 1 : x); saveLines(); renderLines(); revGo(R.pos);
