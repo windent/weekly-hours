@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dịch video Trung → Việt</title>
 <meta name="theme-color" content="#16161b">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.3/dist/mp4box.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
 </head>
 <body>
 <header>
   <a class="back" href="../">← Weekly</a>
-  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.2</span></h1>
+  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.3</span></h1>
   <span class="save" id="savest"></span>
 </header>
 
@@ -35,6 +35,22 @@
       <div class="hint" id="sizeInfo"></div>
       <div class="row tight"><label class="check mini"><input type="checkbox" id="rawChk"> Xem bản gốc (chưa che)</label><label class="check mini"><input type="checkbox" id="sampleChk" checked> Hiện chữ mẫu khi dừng</label></div>
       <div class="hint">👆 <b>Kéo chuột trên khung</b> để vẽ vùng che chữ Trung. Kéo bên trong để di chuyển, kéo ô vuông góc dưới phải để đổi cỡ.</div>
+      <div class="rev hidden" id="rev">
+        <div class="row between tight"><b>👀 Duyệt câu <span id="revPos"></span> <span class="tag" id="revTime"></span></b>
+          <span class="row tight"><select id="rate" class="mini" title="Tốc độ phát"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+          <button class="ghost sm" id="revClose">✕ Thoát</button></span></div>
+        <div class="revzh" id="revZh"></div>
+        <textarea id="revVi" rows="2" aria-label="Câu tiếng Việt"></textarea>
+        <div class="hint" id="revMeta"></div>
+        <div class="row tight">
+          <button class="ghost sm" id="revPrev">⏮ Trước</button>
+          <button class="ghost sm" id="revPlayB">↻ Nghe lại</button>
+          <button class="ghost sm" id="revSkip">Bỏ qua ⏭</button>
+          <button class="ghost sm danger" id="revDel">Xoá câu</button>
+          <button class="sm" id="revOk" style="margin-left:auto">✓ Ổn → câu sau</button>
+        </div>
+        <div class="hint">Phím tắt: <b>Enter</b> = ổn &amp; câu sau · <b>Shift+Enter</b> xuống dòng · <b>Esc</b> nghe lại · <b>Ctrl+←/→</b> câu trước/sau</div>
+      </div>
       <div class="ctrl hidden" id="ctrl">
         <div class="row tight">
           <button class="ghost sm" id="prevLine" title="Câu trước">⏮</button>
@@ -108,6 +124,25 @@
           </div>
         </div>
         <div class="row tight">
+          <button class="sm" id="revBtn">👀 Duyệt nhanh</button>
+          <select id="revSel" class="mini" aria-label="Duyệt những câu nào">
+            <option value="bad">Chỉ câu cần sửa</option>
+            <option value="unchk">Câu chưa duyệt</option>
+            <option value="all">Tất cả câu</option>
+          </select>
+          <button class="ghost sm" id="fixBtn">✨ AI rút gọn câu dài</button>
+          <button class="ghost sm" id="undoBtn" disabled>↶ Hoàn tác</button>
+        </div>
+        <div class="row tight">
+          <input type="text" id="findIn" class="mini" placeholder="Tìm (vd: Tiểu Mỹ)">
+          <input type="text" id="repIn" class="mini" placeholder="Thay bằng (vd: Mỹ Mỹ)">
+          <button class="ghost sm" id="repBtn">Thay tất cả</button>
+        </div>
+        <div class="row tight">
+          <label class="check mini"><input type="checkbox" id="badOnly"> Chỉ hiện câu cần sửa</label>
+          <span class="tag" id="revCount"></span>
+        </div>
+        <div class="row tight">
           <button class="ghost sm" id="addLine">＋ Thêm câu tại đây</button>
           <button class="ghost sm" id="srtBtn">⬇ Tải SRT</button>
           <button class="ghost sm danger" id="clrLines">Xoá hết</button>
@@ -155,6 +190,6 @@
   </div>
 </main>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

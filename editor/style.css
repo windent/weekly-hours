@@ -77,3 +77,10 @@ summary{cursor:pointer;color:#bbb;font-size:14px}
 .toast.show{opacity:1;transform:translateX(-50%)}
 .done{background:#14261a;border:1px solid #2a5a35;color:#a8e6b4;padding:10px 12px;border-radius:9px;margin-top:10px;font-size:14px}
 .done a{color:#c8ffd4;font-weight:600}
+
+.rev{background:#141419;border:1px solid #fe2c55;border-radius:12px;padding:10px 12px;margin-top:10px}
+.revzh{color:#9a9aa6;font-size:14px;margin:6px 0}
+#revVi{font-size:17px;font-weight:600;min-height:60px}
+#revVi.longb{border-color:#c77a1a}
+select.mini{width:auto;padding:5px 8px;font-size:13px;margin:0}
+input.mini{flex:1;min-width:120px;padding:6px 8px;font-size:13px;margin:0}
