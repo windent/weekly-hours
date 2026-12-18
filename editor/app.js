@@ -32,6 +32,14 @@ function flashSaved() { const e = $('#savest'); e.textContent = '✓ Đã lưu';
 function toast(t, ms = 2600) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), ms) }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Chờ bộ giải/mã hoá rảnh bằng sự kiện 'dequeue' (không bị Chrome làm chậm khi tab ở nền như setTimeout).
+function waitDeq(...cs) {
+  return new Promise(r => { let t; const f = () => { clearTimeout(t); cs.forEach(c => c.removeEventListener('dequeue', f)); r() }; cs.forEach(c => c.addEventListener('dequeue', f)); t = setTimeout(f, 100) });
+}
+// Giữ màn hình không tắt khi chạy lâu (không chờ quá 1 giây nếu trình duyệt không trả lời).
+async function wake() {
+  try { return await Promise.race([navigator.wakeLock?.request('screen').catch(() => null), sleep(1000).then(() => null)]) } catch { return null }
+}
 
 /* ---------- thời gian & SRT ---------- */
 function fmt(t, ms = true) {
@@ -376,15 +384,17 @@ function trakDesc(mp, id) {
 // Đọc file theo từng khúc, chỉ giữ trong bộ nhớ phần đang xử lý.
 async function demux(file, { pick, init, onSample, signal, onProg }) {
   if (!window.MP4Box) throw new Error('Không tải được thư viện đọc MP4 (kiểm tra mạng rồi tải lại trang).');
-  const mp = MP4Box.createFile(); let info = null, err = null, inited = false;
+  const mp = MP4Box.createFile(false); let info = null, err = null, inited = false;
   const q = [], want = new Map(); let total = 0, done = 0;
   mp.onError = e => err = e;
   mp.onReady = i => {
     info = i;
-    for (const id of pick(i)) { want.set(id, 0); total += i.tracks.find(t => t.id === id).nb_samples; mp.setExtractionOptions(id, null, { nbSamples: 200 }) }
+    for (const id of pick(i)) { want.set(id, 0); total += i.tracks.find(t => t.id === id).nb_samples }
+    // Lấy mẫu của MỌI luồng (luồng không cần thì bỏ ngay) để thư viện giải phóng được từng khúc file đã đọc.
+    for (const t of i.tracks) mp.setExtractionOptions(t.id, null, { nbSamples: 200 });
     mp.start();
   };
-  mp.onSamples = (id, u, ss) => { for (const s of ss) q.push([id, s]) };
+  mp.onSamples = (id, u, ss) => { if (want.has(id)) { for (const s of ss) q.push([id, s]) } else if (ss.length) mp.releaseUsedSamples(id, ss[ss.length - 1].number + 1) };
   const drain = async () => {
     while (q.length) {
       if (signal.stop) throw new Error('STOP');
@@ -417,7 +427,7 @@ const usOf = (v, ts) => v * 1e6 / ts;
 /* ---------- tách âm thanh 16 kHz mono ---------- */
 async function extractAudio(file, signal, onProg) {
   if (!window.AudioDecoder) throw new Error('Trình duyệt không hỗ trợ tách âm thanh. Dùng Chrome/Edge bản mới.');
-  const R = 16000; let out = new Int16Array(R * 60 * 5), n = 0;
+  const R = 16000; let out = new Int16Array(Math.ceil(R * ((S.dur || 300) + 10))), n = 0;
   let acc = 0, cnt = 0, ph = 0, ratio = 0, tmp = [];
   let dec, aid, fail = null;
   const push = v => { if (n >= out.length) { const o2 = new Int16Array(out.length * 2); o2.set(out); out = o2 } out[n++] = Math.max(-32768, Math.min(32767, Math.round(v * 32767))) };
@@ -448,7 +458,7 @@ async function extractAudio(file, signal, onProg) {
     onSample: async (id, s) => {
       if (fail) throw fail;
       dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: usOf(s.cts, s.timescale), duration: usOf(s.duration, s.timescale), data: s.data }));
-      while (dec.decodeQueueSize > 40) await sleep(1);
+      while (dec.decodeQueueSize > 40 && !fail) await waitDeq(dec);
     }
   });
   await dec.flush(); dec.close();
@@ -482,7 +492,7 @@ function chunks(pcm, rate, target = 240) {
 /* ---------- Gemini ---------- */
 const SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: { s: { type: 'NUMBER' }, e: { type: 'NUMBER' }, zh: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['s', 'e', 'zh', 'vi'] } };
 async function gemini(parts, signal) {
-  const st = S.set, ctl = new AbortController(); signal.ctl = ctl;
+  const st = S.set, ctl = signal.ctl || (signal.ctl = new AbortController());
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(st.model || DEF.model)}:generateContent`, {
     method: 'POST', signal: ctl.signal,
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key },
@@ -515,36 +525,45 @@ async function transcribe() {
   if (!S.set.key) { $('#key').focus(); return toast('Dán Gemini API key trước đã') }
   if (S.lines.length && !confirm(`Video này đã có ${S.lines.length} câu. Nghe & dịch lại sẽ thay toàn bộ. Tiếp tục?`)) return;
   const sig = S.tr = { stop: false }; updBtns();
-  const pg = progUI('#trProg');
+  const pg = progUI('#trProg'), lock = await wake();
   try {
     pg('Đang tách âm thanh…', 0);
     const { pcm, rate } = await extractAudio(S.file, sig, p => pg(`Đang tách âm thanh… ${Math.round(p * 100)}%`, p * .15));
     if (pcm.length < rate) throw new Error('Âm thanh quá ngắn.');
-    const parts = chunks(pcm, rate), got = [];
-    for (let k = 0; k < parts.length; k++) {
+    const parts = chunks(pcm, rate), res = new Array(parts.length).fill(null);
+    let nDone = 0;
+    const one = async (k, prev) => {
       const [a, b] = parts[k], t0 = a / rate, dur = (b - a) / rate;
-      const prev = got.slice(-6).map(l => `${l.zh} → ${l.vi}`).join('\n');
       const data = await b64(wavBlob(pcm.subarray(a, b), rate));
-      let res;
+      let out;
       for (let tr = 0; ; tr++) {
         if (sig.stop) throw new Error('STOP');
-        pg(`Gemini đang nghe & dịch phần ${k + 1}/${parts.length}${tr ? ` (thử lại ${tr})` : ''}…`, .15 + .85 * k / parts.length);
-        try { res = await gemini([{ inline_data: { mime_type: 'audio/wav', data } }, { text: prompt(k, parts.length, dur, prev) }], sig); break }
-        catch (e) { if (sig.stop) throw new Error('STOP'); if (!e.retry || tr >= 3) throw e; await sleep(e.wait * (tr + 1)) }
+        try { out = await gemini([{ inline_data: { mime_type: 'audio/wav', data } }, { text: prompt(k, parts.length, dur, prev) }], sig); break }
+        catch (e) { if (sig.stop) throw new Error('STOP'); if (!e.retry || tr >= 4) throw new Error(`Phần ${k + 1}: ${e.message}`); await sleep(e.wait * (tr + 1)) }
       }
-      for (const x of Array.isArray(res) ? res : []) {
-        const s = +x.s, e = +x.e; if (!isFinite(s) || !isFinite(e)) continue;
-        const ss = Math.min(Math.max(0, s), dur), ee = Math.min(Math.max(ss + .3, e), dur + .5);
+      const got = [];
+      for (const x of Array.isArray(out) ? out : []) {
+        const s0 = +x.s, e0 = +x.e; if (!isFinite(s0) || !isFinite(e0)) continue;
+        const ss = Math.min(Math.max(0, s0), dur), ee = Math.min(Math.max(ss + .3, e0), dur + .5);
         got.push({ s: +(t0 + ss).toFixed(2), e: +(t0 + ee).toFixed(2), zh: String(x.zh || '').trim(), vi: String(x.vi || '').trim() });
       }
-      S.lines = tidy(got.map(l => ({ ...l }))); renderLines(); saveLines(); draw();
-    }
+      res[k] = got; nDone++;
+      S.lines = tidy(res.flatMap(r => r || []).map(l => ({ ...l }))); renderLines(); saveLines(); draw();
+      pg(`Gemini đã dịch xong ${nDone}/${parts.length} phần…`, .15 + .85 * nDone / parts.length);
+    };
+    // Phần 1 chạy trước để chốt tên riêng/xưng hô, các phần sau chạy song song 4 phần một lúc cho nhanh.
+    pg(`Gemini đang nghe & dịch (${parts.length} phần, mỗi phần ~4 phút)…`, .16);
+    await one(0, '');
+    const ctx0 = (res[0] || []).slice(-8).map(l => `${l.zh} → ${l.vi}`).join('\n');
+    let next = 1;
+    const worker = async () => { while (next < parts.length) { const k = next++; await one(k, ctx0) } };
+    await Promise.all(Array.from({ length: Math.min(4, parts.length - 1) }, worker));
     pg(`Xong: ${S.lines.length} câu. Xem lại ở bước 4.`, 1, true);
     toast('Đã dịch xong ' + S.lines.length + ' câu');
   } catch (e) {
     if (e.message === 'STOP' || e.name === 'AbortError') pg('Đã dừng. Các phần đã dịch vẫn được giữ.', null, true);
     else { console.error(e); pg('Lỗi: ' + e.message, null, true, true) }
-  } finally { S.tr = null; updBtns() }
+  } finally { S.tr = null; updBtns(); lock?.release?.() }
 }
 $('#trBtn').onclick = transcribe;
 $('#trStop').onclick = () => { if (S.tr) { S.tr.stop = true; S.tr.ctl?.abort() } };
@@ -584,7 +603,7 @@ async function exportVideo() {
     try { fh = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Video MP4', accept: { 'video/mp4': ['.mp4'] } }] }) }
     catch (e) { if (e.name === 'AbortError') return; fh = null }
   }
-  const sig = S.ex = { stop: false }; updBtns(); $('#exDone').innerHTML = '';
+  const sig = S.ex = { stop: false }; updBtns(); $('#exDone').innerHTML = ''; const lock = await wake();
   const pg = progUI('#exProg'); pg('Đang chuẩn bị…', 0);
   let dec, enc, mux, fail = null, n = 0, firstTs = null, lastT = 0, W, H, rot = 0, gop = 60;
   const t0 = performance.now();
@@ -604,11 +623,11 @@ async function exportVideo() {
         rot = rotOf(v.matrix);
         let dw = v.track_width || v.video.width, dh = v.track_height || v.video.height;
         if (rot % 180) [dw, dh] = [dh, dw];
-        const sc = Math.min(1, 1920 / Math.max(dw, dh));
+        const sc = Math.min(1, (S.set.q === 'fast' ? 1280 : 1920) / Math.max(dw, dh));
         W = Math.round(dw * sc / 2) * 2; H = Math.round(dh * sc / 2) * 2;
         const fps = Math.min(60, Math.max(10, v.nb_samples / (v.movie_duration / i.timescale || v.duration / v.timescale) || 30));
         gop = Math.round(fps * 2);
-        const k = { auto: .11, high: .2, small: .06 }[S.set.q] || .11;
+        const k = { auto: .11, fast: .1, high: .2, small: .06 }[S.set.q] || .11;
         const ecfg = await pickCodec(W, H, Math.round(fps), Math.round(Math.min(20e6, Math.max(1.5e6, W * H * fps * k))));
         const dcfg = { codec: v.codec, codedWidth: v.video.width, codedHeight: v.video.height, description: trakDesc(mp, v.id) };
         const ds = await VideoDecoder.isConfigSupported(dcfg).catch(() => ({ supported: false }));
@@ -644,10 +663,10 @@ async function exportVideo() {
         const us = usOf(s.cts, s.timescale), du = usOf(s.duration, s.timescale);
         if (id === aId) { mux.addAudioChunkRaw(s.data, 'key', us, du, aFirst ? { decoderConfig: aCfg } : undefined); aFirst = false; return }
         dec.decode(new EncodedVideoChunk({ type: s.is_sync ? 'key' : 'delta', timestamp: us, duration: du, data: s.data }));
-        while ((dec.decodeQueueSize > 4 || enc.encodeQueueSize > 4) && !fail && !sig.stop) await sleep(1);
+        while ((dec.decodeQueueSize > 10 || enc.encodeQueueSize > 10) && !fail && !sig.stop) await waitDeq(dec, enc);
         if (n % 15 === 0) {
           const p = S.dur ? Math.min(1, lastT / S.dur) : 0, el = (performance.now() - t0) / 1000;
-          pg(`Đang xuất… ${Math.round(p * 100)}%${p > .02 ? ' · còn ~' + fmtLeft(el / p - el) : ''}`, p);
+          pg(`Đang xuất… ${Math.round(p * 100)}%${p > .02 ? ` · nhanh gấp ${(lastT / el).toFixed(1)}× · còn ~${fmtLeft(el / p - el)}` : ''}`, p);
         }
       },
     });
@@ -668,7 +687,7 @@ async function exportVideo() {
     try { await ws?.abort() } catch { }
     if (e.message === 'STOP') pg('Đã dừng xuất.', null, true);
     else { console.error(e); pg('Lỗi: ' + (e.message || e), null, true, true) }
-  } finally { S.ex = null; updBtns() }
+  } finally { S.ex = null; updBtns(); lock?.release?.() }
 }
 function fmtLeft(s) { s = Math.max(0, Math.round(s)); return s >= 60 ? Math.floor(s / 60) + ' phút ' + (s % 60) + 's' : s + 's' }
 $('#exBtn').onclick = exportVideo;

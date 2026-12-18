@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dịch video Trung → Việt</title>
 <meta name="theme-color" content="#16161b">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.3/dist/mp4box.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
 </head>
 <body>
 <header>
   <a class="back" href="../">← Weekly</a>
-  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.1</span></h1>
+  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.2</span></h1>
   <span class="save" id="savest"></span>
 </header>
 
@@ -125,9 +125,10 @@
               <option value="keep">Giữ tiếng gốc</option>
             </select>
           </label>
-          <label>Chất lượng
+          <label>Chất lượng / tốc độ
             <select id="q">
-              <option value="auto">Chuẩn</option>
+              <option value="auto">Chuẩn (giữ nét, tối đa 1080p)</option>
+              <option value="fast">Nhanh — 720p (xuất nhanh gấp ~2)</option>
               <option value="high">Cao (file nặng hơn)</option>
               <option value="small">Nhẹ</option>
             </select>
@@ -154,6 +155,6 @@
   </div>
 </main>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>
