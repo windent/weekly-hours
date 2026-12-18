@@ -578,10 +578,10 @@ $('#fixBtn').onclick = async () => {
       const part = idx.slice(k, k + 120);
       b.textContent = `✨ Đang rút gọn ${Math.min(k + 120, idx.length)}/${idx.length}…`;
       const list = part.map(i => { const l = S.lines[i]; return `${i} | tối đa ${maxW(l)} chữ | ${l.zh ? 'Trung: ' + l.zh + ' | ' : ''}Việt: ${l.vi}` }).join('\n');
-      const out = await gemini([{ text: `Rút gọn từng câu phụ đề tiếng Việt dưới đây để giọng đọc kịp trong thời gian cho phép. Giữ đúng ý chính và cảm xúc, nói tự nhiên như người Việt, giữ nguyên tên riêng và cách xưng hô. Mỗi câu KHÔNG vượt quá số chữ tối đa ghi kèm.
+      const out = await geminiRetry([{ text: `Rút gọn từng câu phụ đề tiếng Việt dưới đây để giọng đọc kịp trong thời gian cho phép. Giữ đúng ý chính và cảm xúc, nói tự nhiên như người Việt, giữ nguyên tên riêng và cách xưng hô. Mỗi câu KHÔNG vượt quá số chữ tối đa ghi kèm.
 ${S.set.gloss ? 'Tên riêng / xưng hô cố định:\n' + S.set.gloss + '\n' : ''}Mỗi dòng: số thứ tự | giới hạn | câu gốc.
 ${list}
-Trả về mảng JSON {i, vi} với i là số thứ tự giữ nguyên.` }], S.fix, FIX_SCHEMA);
+Trả về mảng JSON {i, vi} với i là số thứ tự giữ nguyên.` }], S.fix, FIX_SCHEMA, m => { b.textContent = '✨ ' + m.slice(0, 60) });
       for (const x of Array.isArray(out) ? out : []) if (part.includes(x.i) && String(x.vi || '').trim()) { S.lines[x.i].vi = String(x.vi).trim(); done++ }
       renderLines(); saveLines(); draw();
     }
@@ -615,7 +615,7 @@ function bindSettings() {
   const st = S.set;
   for (const id of ['key', 'model', 'style', 'gloss']) {
     const el = $('#' + id); el.value = st[id] || '';
-    el.addEventListener('change', () => { if (id === 'key' || id === 'model') { autoModel = null; badModels.clear() } st[id] = el.value.trim() || (id === 'model' ? DEF.model : id === 'style' ? STYLE_DEF : ''); if (id !== 'key' && id !== 'gloss') el.value = st[id]; saveSet() });
+    el.addEventListener('change', () => { if (id === 'key' || id === 'model') { autoModel = null; modelList = null; badModels.clear(); for (const k in busyUntil) delete busyUntil[k] } st[id] = el.value.trim() || (id === 'model' ? DEF.model : id === 'style' ? STYLE_DEF : ''); if (id !== 'key' && id !== 'gloss') el.value = st[id]; saveSet() });
   }
   for (const id of ['audio', 'q']) { const el = $('#' + id); el.value = st[id]; el.onchange = () => { st[id] = el.value; saveSet() } }
   $('#zhChk').checked = st.showZh; $('#rate').value = st.rate || '1';
@@ -807,21 +807,29 @@ function chunks(pcm, rate, target = 240) {
 const SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: { s: { type: 'NUMBER' }, e: { type: 'NUMBER' }, zh: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['s', 'e', 'zh', 'vi'] } };
 // Tự chọn model Flash mới nhất mà key này dùng được (Google hay ngừng model cũ, vd gemini-2.5-flash báo 404 với key mới).
 const GAPI = 'https://generativelanguage.googleapis.com/v1beta';
-let autoModel = null; const badModels = new Set();
+let autoModel = null, modelList = null; const badModels = new Set(), busyUntil = {};
+// Thứ tự ưu tiên: Flash bản ổn định mới nhất → các bản Flash cũ hơn → gemini-flash-latest → Flash-Lite → Pro.
 async function pickModel(signal) {
-  if (autoModel) return autoModel;
-  const r = await fetch(`${GAPI}/models?pageSize=1000`, { headers: { 'x-goog-api-key': S.set.key }, signal });
-  const j = await r.json().catch(() => null);
-  if (!r.ok) { const m = j?.error?.message || 'HTTP ' + r.status; throw new Error(/API key/i.test(m) || r.status === 400 || r.status === 403 ? 'API key không đúng hoặc chưa bật Gemini API.' : m) }
-  const ms = (j?.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, '')).filter(n => !badModels.has(n));
-  const ver = n => { const v = n.match(/^gemini-(\d+)(?:\.(\d+))?/); return v ? +v[1] + (+v[2] || 0) / 100 : 0 };
-  const bad = /(lite|image|tts|live|audio|embedding|vision|thinking|exp|robotics|computer|nano|omni)/;
-  const stable = ms.filter(n => /^gemini-\d+(\.\d+)?-flash$/.test(n)).sort((a, b) => ver(b) - ver(a));
-  const pick = stable[0] || ms.find(n => n === 'gemini-flash-latest')
-    || ms.filter(n => /^gemini-\d+(\.\d+)?-flash/.test(n) && !bad.test(n)).sort((a, b) => ver(b) - ver(a))[0]
-    || ms.filter(n => /^gemini-\d+(\.\d+)?-pro$/.test(n)).sort((a, b) => ver(b) - ver(a))[0];
-  if (!pick) throw new Error('Key này không có model Gemini nào dùng được.');
-  autoModel = pick; const h = $('#modelUsed'); if (h) h.textContent = 'Đang dùng: ' + pick;
+  if (!modelList) {
+    const r = await fetch(`${GAPI}/models?pageSize=1000`, { headers: { 'x-goog-api-key': S.set.key }, signal });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) { const m = j?.error?.message || 'HTTP ' + r.status; throw new Error(/API key/i.test(m) || r.status === 400 || r.status === 403 ? 'API key không đúng hoặc chưa bật Gemini API.' : m) }
+    const ms = (j?.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
+    const ver = n => { const v = n.match(/^gemini-(\d+)(?:\.(\d+))?/); return v ? +v[1] + (+v[2] || 0) / 100 : 0 };
+    const by = re => ms.filter(n => re.test(n)).sort((a, b) => ver(b) - ver(a));
+    const bad = /(image|tts|live|audio|embedding|vision|thinking|exp|robotics|computer|nano|omni|customtools)/;
+    modelList = [...new Set([
+      ...by(/^gemini-\d+(\.\d+)?-flash$/), ...ms.filter(n => n === 'gemini-flash-latest'),
+      ...by(/^gemini-\d+(\.\d+)?-flash-preview$/), ...by(/^gemini-\d+(\.\d+)?-flash-lite$/), ...ms.filter(n => n === 'gemini-flash-lite-latest'),
+      ...by(/^gemini-\d+(\.\d+)?-pro$/)
+    ])].filter(n => !bad.test(n));
+    if (!modelList.length) throw new Error('Key này không có model Gemini nào dùng được.');
+  }
+  const now = Date.now(), ok = modelList.filter(n => !badModels.has(n));
+  if (!ok.length) throw new Error('Không còn model Gemini nào dùng được với key này.');
+  const free = ok.find(n => !(busyUntil[n] > now));
+  const pick = free || ok.slice().sort((a, b) => busyUntil[a] - busyUntil[b])[0];
+  if (pick !== autoModel) { autoModel = pick; const h = $('#modelUsed'); if (h) h.textContent = 'Đang dùng: ' + pick }
   return pick;
 }
 async function gemini(parts, signal, schema = SCHEMA) {
@@ -850,6 +858,11 @@ async function gemini(parts, signal, schema = SCHEMA) {
         if (auto) { badModels.add(model); autoModel = null; const e = new Error('Model cũ đã ngừng, đang chọn model khác…'); e.retry = true; e.wait = 500; throw e }
         throw new Error(`Model "${model}" không dùng được với key này. Để ô Model là "auto" cho công cụ tự chọn.`);
       }
+      const busy = r.status === 503 || r.status === 429 || /high demand|overloaded|unavailable|exhausted/i.test(m);
+      if (auto && busy && modelList && modelList.filter(n => !badModels.has(n)).length > 1) {
+        busyUntil[model] = Date.now() + (r.status === 429 ? 600000 : 180000); autoModel = null;
+        const e = new Error(`${model} đang ${r.status === 429 ? 'hết lượt' : 'quá tải'}, chuyển sang model khác…`); e.retry = true; e.wait = 600; e.noCount = true; throw e;
+      }
       const e = new Error(r.status === 429 ? 'Hết lượt Gemini (quota) — đang đợi để thử lại. ' + m : r.status === 400 && /API key/i.test(m) ? 'API key không đúng.' : m);
       e.retry = r.status === 429 || r.status >= 500; e.wait = r.status === 429 ? 30000 : 4000; throw e;
     }
@@ -857,6 +870,24 @@ async function gemini(parts, signal, schema = SCHEMA) {
     if (!txt) { const e = new Error('Gemini không trả kết quả (' + (c?.finishReason || j?.promptFeedback?.blockReason || '?') + ')'); e.retry = true; e.wait = 3000; throw e }
     try { return JSON.parse(txt) } catch { const e = new Error('Gemini trả sai định dạng'); e.retry = true; e.wait = 1000; throw e }
   } finally { clearTimeout(tm); parent.signal.removeEventListener('abort', kill) }
+}
+// Gọi Gemini có thử lại: đổi model khi quá tải/hết lượt (không tính lượt), lỗi tạm thời thì đợi tăng dần.
+async function geminiRetry(parts, sig, schema, say) {
+  for (let tr = 0, sw = 0; ;) {
+    if (sig.stop) throw new Error('STOP');
+    try { return await gemini(parts, sig, schema) }
+    catch (e) {
+      if (sig.stop || e.message === 'STOP') throw new Error('STOP');
+      if (e.noCount && sw < 12) { sw++; say?.(e.message); await sleep(e.wait); continue }
+      if (e.noCount) {   // đã thử hết các model mà vẫn quá tải / hết lượt → đợi lâu rồi xoay vòng lại
+        if (tr >= 6) throw new Error('Tất cả model Gemini đang quá tải hoặc hết lượt. Đợi 10–15 phút rồi bấm dịch lại (phần đã dịch vẫn được giữ).');
+        tr++; sw = 0; for (const k in busyUntil) delete busyUntil[k];
+        const w = 15000 * tr; say?.(`Mọi model Gemini đang quá tải. Đợi ${Math.round(w / 1000)} giây rồi thử lại…`); await sleep(w); continue;
+      }
+      if (!e.retry || tr >= 6) throw e;
+      tr++; const w = Math.min(60000, (e.wait || 3000) * tr); say?.(`${e.message} Thử lại sau ${Math.round(w / 1000)} giây…`); await sleep(w);
+    }
+  }
 }
 function prompt(k, n, dur, prev) {
   const st = S.set;
@@ -888,11 +919,8 @@ async function transcribe() {
       const [a, b] = parts[k], t0 = a / rate, dur = (b - a) / rate;
       const data = await b64(wavBlob(pcm.subarray(a, b), rate));
       let out;
-      for (let tr = 0; ; tr++) {
-        if (sig.stop) throw new Error('STOP');
-        try { out = await gemini([{ inline_data: { mime_type: 'audio/wav', data } }, { text: prompt(k, parts.length, dur, prev) }], sig); break }
-        catch (e) { if (sig.stop || e.message === 'STOP') throw new Error('STOP'); if (!e.retry || tr >= 5) throw new Error(`Phần ${k + 1}: ${e.message}`); pg(`Phần ${k + 1}: ${e.message} Thử lại sau ${Math.round(e.wait * (tr + 1) / 1000)} giây…`, null); await sleep(e.wait * (tr + 1)) }
-      }
+      try { out = await geminiRetry([{ inline_data: { mime_type: 'audio/wav', data } }, { text: prompt(k, parts.length, dur, prev) }], sig, SCHEMA, m => pg(`Phần ${k + 1}: ${m}`, null)) }
+      catch (e) { if (e.message === 'STOP') throw e; throw new Error(`Phần ${k + 1}: ${e.message}`) }
       const got = [];
       for (const x of Array.isArray(out) ? out : []) {
         const s0 = +x.s, e0 = +x.e; if (!isFinite(s0) || !isFinite(e0)) continue;
