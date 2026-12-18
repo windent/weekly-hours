@@ -7,13 +7,17 @@ const LS = 'nm:set:v1';
 const STYLE_DEF = 'Tự nhiên, đời thường như người Việt nói chuyện; xưng hô đúng vai (anh/em, mẹ/con, cô/cháu…); câu ngắn gọn, giàu cảm xúc, dễ nghe khi đọc thành giọng nói.';
 const DEF = {
   key: '', model: 'gemini-2.5-flash', style: STYLE_DEF, gloss: '',
-  cover: { x: .05, y: .72, w: .9, h: .1 }, mode: 'blur', blur: 2, dim: 40, color: '#000000',
+  cover: { x: .12, y: .83, w: .76, h: .12 }, mode: 'blur', blur: 2, dim: 40, color: '#000000',
   tsize: 5.5, tcolor: '#ffffff', outline: true, bold: true, always: true,
   audio: 'mute', q: 'auto', showZh: false
 };
 const S = { set: load(), lines: [], file: null, url: null, pkey: null, dur: 0, cur: -1, drag: null, tr: null, ex: null };
 
-function load() { try { return { ...DEF, ...JSON.parse(localStorage.getItem(LS) || '{}') } } catch { return { ...DEF } } }
+function load() {
+  let st; try { st = { ...DEF, ...JSON.parse(localStorage.getItem(LS) || '{}') } } catch { st = { ...DEF } }
+  const c = st.cover; if (c && c.x === .05 && c.y === .72 && c.w === .9 && c.h === .1) st.cover = { ...DEF.cover };
+  return st;
+}
 let saveT = 0;
 function saveSet() { try { localStorage.setItem(LS, JSON.stringify(S.set)) } catch { } }
 function saveLines() {
@@ -108,9 +112,10 @@ function render(ctx, src, W, H, t, o = {}) {
   drawSource(ctx, src, W, H, o.rot || 0);
   if (o.raw) return;
   const li = lineAt(t);
+  const sample = li < 0 && o.sample ? SAMPLE_VI : '';
   const c = st.cover, rx = Math.round(c.x * W), ry = Math.round(c.y * H), rw = Math.round(c.w * W), rh = Math.round(c.h * H);
   if (rw < 2 || rh < 2) return;
-  if (st.always || nearLine(t)) {
+  if (st.always || nearLine(t) || sample) {
     ctx.save(); ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip();
     if (st.mode === 'solid') { ctx.fillStyle = st.color; ctx.fillRect(rx, ry, rw, rh) }
     else {
@@ -124,8 +129,8 @@ function render(ctx, src, W, H, t, o = {}) {
     }
     ctx.restore();
   }
-  if (li >= 0 && S.lines[li].vi) {
-    const text = S.lines[li].vi.trim();
+  if ((li >= 0 && S.lines[li].vi) || sample) {
+    const text = sample || S.lines[li].vi.trim();
     let fs = st.tsize / 100 * Math.min(W, H), lines, lh;
     for (let k = 0; k < 6; k++) {
       ctx.font = `${st.bold ? 800 : 500} ${fs.toFixed(1)}px Arial, "Helvetica Neue", "Segoe UI", sans-serif`;
@@ -133,7 +138,7 @@ function render(ctx, src, W, H, t, o = {}) {
       if (lines.length * lh <= rh * 1.05 || k === 5) break;
       fs *= .88;
     }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    S.lastFs = fs; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const cx = rx + rw / 2, y0 = ry + rh / 2 - (lines.length - 1) * lh / 2;
     lines.forEach((ln, i) => {
       const y = y0 + i * lh;
@@ -152,10 +157,39 @@ function render(ctx, src, W, H, t, o = {}) {
 /* ---------- xem trước ---------- */
 const vid = $('#vid'), pv = $('#pv'), pctx = pv.getContext('2d');
 let rafOn = false;
+const SAMPLE_VI = 'Hôm nay tụi mình cùng đi ăn một bữa thật ngon nha mọi người';
+let demo = null;
+function demoFrame() {
+  if (demo) return demo;
+  const W = 1920, H = 1080, c = new OffscreenCanvas(W, H), x = c.getContext('2d');
+  let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f6c28b'); g.addColorStop(.55, '#e98a6a'); g.addColorStop(1, '#3b2a3f');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(255,240,200,.85)'; x.beginPath(); x.arc(1450, 330, 120, 0, 7); x.fill();
+  x.fillStyle = '#5a3d4f'; x.beginPath(); x.moveTo(0, 700); [[300, 560], [620, 680], [980, 520], [1350, 690], [1700, 580], [1920, 660], [1920, 1080], [0, 1080]].forEach(p => x.lineTo(...p)); x.fill();
+  x.fillStyle = '#2b1e2c'; x.fillRect(0, 820, W, 260);
+  const person = (cx, s, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, 560 * s + 120 * (1 - s), 60 * s, 0, 7); x.fill(); x.beginPath(); x.roundRect(cx - 85 * s, 630 * s + 160 * (1 - s), 170 * s, 300 * s, 60 * s); x.fill() };
+  person(720, 1, '#1d1420'); person(1180, .95, '#241a28');
+  x.font = '700 64px "Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Noto Serif CJK SC",sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = '#000';
+  x.strokeText('我们今天一起去吃一顿好吃的吧，大家', W / 2, 955); x.fillStyle = '#fff'; x.fillText('我们今天一起去吃一顿好吃的吧，大家', W / 2, 955);
+  x.font = '600 34px sans-serif'; x.fillStyle = 'rgba(255,255,255,.7)'; x.textAlign = 'right'; x.fillText('抖音 @xiaomei', W - 40, 60);
+  x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '600 30px sans-serif'; x.fillText('KHUNG MẪU 1920×1080 — chọn video để xem trên video thật', 40, 60);
+  return demo = c;
+}
+function sizeInfo(W, H) {
+  const c = S.set.cover;
+  $('#sizeInfo').innerHTML = `Khung ${W}×${H} · vùng che <b>${Math.round(c.w * W)}×${Math.round(c.h * H)} px</b> (${Math.round(c.w * 100)}% ngang × ${Math.round(c.h * 100)}% cao) · chữ Việt cao khoảng <b>${Math.round(S.lastFs || 0)} px</b>`;
+}
 function draw() {
-  if (!S.file || !vid.videoWidth) return;
+  if (!S.file) {
+    const d = demoFrame(); if (pv.width !== d.width || pv.height !== d.height) { pv.width = d.width; pv.height = d.height }
+    render(pctx, d, pv.width, pv.height, -1, { raw: $('#rawChk').checked, guide: true, sample: true });
+    sizeInfo(pv.width, pv.height); return;
+  }
+  if (!vid.videoWidth) return;
   if (pv.width !== vid.videoWidth || pv.height !== vid.videoHeight) { pv.width = vid.videoWidth; pv.height = vid.videoHeight }
-  render(pctx, vid, pv.width, pv.height, vid.currentTime, { raw: $('#rawChk').checked, guide: vid.paused || !!S.drag });
+  render(pctx, vid, pv.width, pv.height, vid.currentTime, { raw: $('#rawChk').checked, guide: vid.paused || !!S.drag, sample: vid.paused && $('#sampleChk').checked });
+  sizeInfo(pv.width, pv.height);
   $('#tc').textContent = fmt(vid.currentTime, false) + ' / ' + fmt(S.dur, false);
   if (document.activeElement !== $('#seek')) $('#seek').value = vid.currentTime;
   markCur();
@@ -167,7 +201,7 @@ vid.addEventListener('seeked', draw);
 vid.addEventListener('loadeddata', draw);
 $('#playBtn').onclick = () => vid.paused ? vid.play() : vid.pause();
 $('#seek').oninput = e => { vid.currentTime = +e.target.value };
-$('#rawChk').onchange = draw;
+$('#rawChk').onchange = draw; $('#sampleChk').onchange = draw;
 $('#sndChk').onchange = e => { vid.muted = !e.target.checked };
 $('#prevLine').onclick = () => { const t = vid.currentTime - .3; const i = S.lines.findLastIndex(l => l.s < t); seekTo(i >= 0 ? S.lines[i].s : 0) };
 $('#nextLine').onclick = () => { const i = S.lines.findIndex(l => l.s > vid.currentTime + .05); if (i >= 0) seekTo(S.lines[i].s) };
@@ -176,7 +210,6 @@ function seekTo(t) { vid.currentTime = Math.min(Math.max(0, t + .01), S.dur || t
 // kéo vẽ / di chuyển / đổi cỡ vùng che
 function ptr(e) { const r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, r } }
 pv.addEventListener('pointerdown', e => {
-  if (!S.file) return;
   const p = ptr(e), c = S.set.cover, hs = 18 / p.r.width;
   const inR = p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h;
   const corner = Math.abs(p.x - (c.x + c.w)) < hs * 1.4 && Math.abs(p.y - (c.y + c.h)) < hs * 1.4 * p.r.width / p.r.height;
@@ -197,7 +230,7 @@ pv.addEventListener('pointermove', e => {
 const endDrag = () => { if (S.drag) { S.drag = null; saveSet(); draw() } };
 pv.addEventListener('pointerup', endDrag); pv.addEventListener('pointercancel', endDrag);
 document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
-  S.set.cover = { bottom: { x: .05, y: .8, w: .9, h: .1 }, mid: { x: .05, y: .66, w: .9, h: .11 }, top: { x: .05, y: .1, w: .9, h: .1 } }[b.dataset.preset];
+  S.set.cover = { bottom: { x: .12, y: .83, w: .76, h: .12 }, band: { x: 0, y: .8, w: 1, h: .2 }, mid: { x: .12, y: .7, w: .76, h: .13 }, top: { x: .12, y: .04, w: .76, h: .12 } }[b.dataset.preset];
   saveSet(); draw();
 });
 
@@ -642,6 +675,6 @@ $('#exBtn').onclick = exportVideo;
 $('#exStop').onclick = () => { if (S.ex) S.ex.stop = true };
 
 /* ---------- khởi động ---------- */
-bindSettings(); renderLines(); updBtns();
+bindSettings(); renderLines(); updBtns(); draw();
 if (!window.VideoEncoder || !window.VideoDecoder) $('#browserWarn').classList.remove('hidden');
 window.addEventListener('beforeunload', e => { if (S.ex || S.tr) { e.preventDefault(); e.returnValue = '' } });

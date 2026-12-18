@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dịch video Trung → Việt</title>
 <meta name="theme-color" content="#16161b">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.3/dist/mp4box.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
 </head>
 <body>
 <header>
   <a class="back" href="../">← Weekly</a>
-  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.0</span></h1>
+  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.1</span></h1>
   <span class="save" id="savest"></span>
 </header>
 
@@ -28,21 +28,22 @@
       </label>
       <div class="hint" id="finfo">Chưa chọn video. Video chỉ xử lý trên máy bạn, không tải lên đâu cả (trừ phần âm thanh gửi cho Gemini để dịch).</div>
 
-      <div class="stage hidden" id="stage">
+      <div class="stage" id="stage">
         <canvas id="pv"></canvas>
         <video id="vid" playsinline preload="auto" muted></video>
       </div>
+      <div class="hint" id="sizeInfo"></div>
+      <div class="row tight"><label class="check mini"><input type="checkbox" id="rawChk"> Xem bản gốc (chưa che)</label><label class="check mini"><input type="checkbox" id="sampleChk" checked> Hiện chữ mẫu khi dừng</label></div>
+      <div class="hint">👆 <b>Kéo chuột trên khung</b> để vẽ vùng che chữ Trung. Kéo bên trong để di chuyển, kéo ô vuông góc dưới phải để đổi cỡ.</div>
       <div class="ctrl hidden" id="ctrl">
         <div class="row tight">
           <button class="ghost sm" id="prevLine" title="Câu trước">⏮</button>
           <button id="playBtn" class="sm">▶ Phát</button>
           <button class="ghost sm" id="nextLine" title="Câu sau">⏭</button>
           <span class="tc" id="tc">00:00 / 00:00</span>
-          <label class="check mini"><input type="checkbox" id="rawChk"> Xem bản gốc</label>
           <label class="check mini"><input type="checkbox" id="sndChk"> Nghe tiếng gốc</label>
         </div>
         <input type="range" id="seek" min="0" max="1" step="0.01" value="0">
-        <div class="hint">👆 <b>Kéo chuột trên video</b> để vẽ vùng che chữ Trung. Kéo bên trong khung để di chuyển, kéo góc dưới phải để đổi cỡ.</div>
       </div>
     </section>
 
@@ -75,6 +76,7 @@
 
       <section class="card">
         <h2><span class="num">3</span>Che chữ Trung &amp; chữ Việt</h2>
+        <div class="hint">Mọi thay đổi hiện ngay trên khung bên trái, đúng tỉ lệ video xuất ra.</div>
         <div class="seg" id="modeSeg">
           <button data-v="blur">Làm mờ</button>
           <button data-v="solid">Nền màu</button>
@@ -90,9 +92,10 @@
         <label class="check"><input type="checkbox" id="bold"> Chữ đậm</label>
         <label class="check"><input type="checkbox" id="always"> Che suốt video (bỏ chọn = chỉ che khi đang có lời)</label>
         <div class="row tight"><span class="hint">Vùng che:</span>
-          <button class="ghost sm" data-preset="bottom">Dưới</button>
+          <button class="ghost sm" data-preset="bottom">Phụ đề dưới</button>
+          <button class="ghost sm" data-preset="band">Cả dải dưới</button>
           <button class="ghost sm" data-preset="mid">Giữa-dưới</button>
-          <button class="ghost sm" data-preset="top">Trên</button>
+          <button class="ghost sm" data-preset="top">Trên cùng</button>
         </div>
       </section>
 
@@ -151,6 +154,6 @@
   </div>
 </main>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
