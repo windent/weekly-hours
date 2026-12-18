@@ -421,10 +421,11 @@ function renderLines() {
       <div class="act"><button data-a="go" title="Xem câu này">▶</button><button data-a="mg" title="Gộp với câu sau">⤵</button><button data-a="del" title="Xoá câu">✕</button></div>
       <span class="cps">${cpsTxt(l)}</span></div>
     <div class="tx">${l.zh ? `<div class="zh">${esc(l.zh)}</div>` : ''}<textarea rows="1">${esc(l.vi)}</textarea></div></div>`).join('');
-  box.querySelectorAll('textarea').forEach(fit);
+  if (!AUTO_H) box.querySelectorAll('textarea').forEach(fit);
   S.cur = -1; markCur(); fitLater();
 }
-function fit(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px' }
+const AUTO_H = CSS.supports?.('field-sizing', 'content');
+function fit(t) { if (AUTO_H) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px' }
 function rowInfo(el) { const r = el.closest('.ln'); return r ? { r, i: +r.dataset.i } : null }
 function refreshRow(r, i) {
   fitLater();
@@ -979,7 +980,12 @@ ${st.gloss ? 'Tên riêng / xưng hô bắt buộc dùng:\n' + st.gloss + '\n' :
 async function transcribe() {
   if (!S.file) return;
   if (!S.set.key) { $('#key').focus(); return toast('Dán Gemini API key trước đã') }
-  if (S.lines.length && !confirm(`Video này đã có ${S.lines.length} câu. Nghe & dịch lại sẽ thay toàn bộ. Tiếp tục?`)) return;
+  // Lần trước bị ngắt giữa chừng → hỏi dịch tiếp các phần còn thiếu (không tốn lượt dịch lại phần đã xong).
+  const TK = S.pkey + ':tr'; let prevSt = null; try { prevSt = JSON.parse(localStorage.getItem(TK) || 'null') } catch { }
+  let resume = false;
+  if (prevSt && prevSt.done?.length < prevSt.n && S.lines.length)
+    resume = confirm(`Lần trước mới dịch xong ${prevSt.done.length}/${prevSt.n} phần.\n\nOK = dịch tiếp các phần còn thiếu (giữ nguyên ${S.lines.length} câu đã có)\nHuỷ = chọn dịch lại từ đầu`);
+  if (!resume && S.lines.length && !confirm(`Video này đã có ${S.lines.length} câu. Nghe & dịch lại sẽ thay toàn bộ. Tiếp tục?`)) return;
   if (S.rev) revClose();
   const sig = S.tr = { stop: false }; updBtns();
   const pg = progUI('#trProg'), lock = await wake();
@@ -989,7 +995,14 @@ async function transcribe() {
     if (pcm.length < rate) throw new Error('Âm thanh quá ngắn.');
     if (S.lines.length) snap();
     const parts = chunks(pcm, rate), res = new Array(parts.length).fill(null);
-    let nDone = 0;
+    const secs = parts.map(([a, b]) => [+(a / rate).toFixed(2), +(b / rate).toFixed(2)]);
+    const same = prevSt && prevSt.n === parts.length && prevSt.parts?.every((p, i) => Math.abs(p[0] - secs[i][0]) < .6 && Math.abs(p[1] - secs[i][1]) < .6);
+    const done = new Set(resume && same ? prevSt.done : []);
+    if (resume && !same) toast('Cách chia phần đã khác lần trước — dịch lại từ đầu.', 4000);
+    if (done.size) { const old = S.lines; for (const k of done) res[k] = old.filter(l => l.s >= secs[k][0] - .01 && l.s < secs[k][1] - .01).map(l => ({ ...l })) }
+    const saveTr = () => { try { localStorage.setItem(TK, JSON.stringify({ n: parts.length, parts: secs, done: [...done] })) } catch { } };
+    saveTr();
+    let nDone = done.size;
     const one = async (k, prev) => {
       const [a, b] = parts[k], t0 = a / rate, dur = (b - a) / rate;
       const data = await b64(wavBlob(pcm.subarray(a, b), rate));
@@ -1002,24 +1015,27 @@ async function transcribe() {
         const ss = Math.min(Math.max(0, s0), dur), ee = Math.min(Math.max(ss + .3, e0), dur + .5);
         got.push({ s: +(t0 + ss).toFixed(2), e: +(t0 + ee).toFixed(2), zh: String(x.zh || '').trim(), vi: String(x.vi || '').trim() });
       }
-      res[k] = got; nDone++;
+      res[k] = got; nDone++; done.add(k); saveTr();
       S.lines = tidy(res.flatMap(r => r || []).map(l => ({ ...l }))); renderLines(); saveLines(); draw();
       pg(`Gemini đã dịch xong ${nDone}/${parts.length} phần…`, .15 + .85 * nDone / parts.length);
     };
     // Phần 1 chạy trước để chốt tên riêng/xưng hô, các phần sau chạy song song 4 phần một lúc cho nhanh.
     pg(`Gemini đang nghe & dịch (${parts.length} phần, mỗi phần ~4 phút)…`, .16);
-    await one(0, '');
+    if (done.size) pg(`Dịch tiếp ${parts.length - done.size} phần còn thiếu…`, .15 + .85 * done.size / parts.length);
+    if (!done.has(0)) await one(0, '');
     const ctx0 = (res[0] || []).slice(-8).map(l => `${l.zh} → ${l.vi}`).join('\n');
-    let next = 1;
-    const worker = async () => { try { while (next < parts.length && !sig.stop) { const k = next++; await one(k, ctx0) } } catch (e) { if (!sig.stop) { sig.stop = true; sig.ctl?.abort() } throw e } };
-    const rs = await Promise.allSettled(Array.from({ length: Math.min(4, parts.length - 1) }, worker));
+    const todo = parts.map((_, k) => k).filter(k => k > 0 && !done.has(k));
+    // Một phần lỗi hẳn: không nhận phần mới nhưng để các phần đang dịch chạy xong (đỡ phí lượt), rồi mới báo lỗi.
+    let halt = false;
+    const worker = async () => { try { while (todo.length && !sig.stop && !halt) { const k = todo.shift(); await one(k, ctx0) } } catch (e) { halt = true; throw e } };
+    const rs = await Promise.allSettled(Array.from({ length: Math.max(1, Math.min(4, todo.length)) }, worker));
     const bad = rs.find(r => r.status === 'rejected' && r.reason?.message !== 'STOP'); if (bad) throw bad.reason;
     if (rs.some(r => r.status === 'rejected')) throw new Error('STOP');
     pg(`Xong: ${S.lines.length} câu. Xem lại ở bước 4.`, 1, true);
     toast('Đã dịch xong ' + S.lines.length + ' câu');
   } catch (e) {
-    if (e.message === 'STOP' || e.name === 'AbortError') pg(`Đã dừng. Đã giữ ${S.lines.length} câu của các phần dịch xong.`, null, true);
-    else { console.error(e); pg('Lỗi: ' + e.message, null, true, true) }
+    if (e.message === 'STOP' || e.name === 'AbortError') pg(`Đã dừng. Đã giữ ${S.lines.length} câu — bấm dịch lại để dịch tiếp phần còn thiếu.`, null, true);
+    else { console.error(e); pg('Lỗi: ' + e.message + ' — các phần đã xong vẫn được giữ, bấm dịch lại để dịch tiếp.', null, true, true) }
   } finally { S.tr = null; updBtns(); lock?.release?.() }
 }
 $('#trBtn').onclick = transcribe;
