@@ -10,7 +10,7 @@ const DEF = {
   cover: { x: .12, y: .83, w: .76, h: .12 }, mode: 'blur', blur: 2, dim: 40, color: '#000000',
   tsize: 5.5, tcolor: '#ffffff', outline: true, bold: true, always: true,
   audio: 'mute', q: 'auto', showZh: false,
-  fit: true, vrate: 4.5, minSpd: .6, base: 1,
+  fit: true, vrate: 6.1, vpause: .43, vlead: .48, vver: 2, minSpd: .6, base: 1,
   cover2: null, tstyle: 'outline', upper: false, boxColor: '#000000', boxOp: 85,
   bars: { on: false, top: 7, bot: 12, color: '#14213d', line: true, lcolor: '#f4a261' },
   logoPos: 'tr', logoSize: 12, wm: '', wmPos: 'br', wmOp: 70, disc: '', discSec: 15,
@@ -19,7 +19,9 @@ const DEF = {
 const S = { set: load(), lines: [], file: null, url: null, pkey: null, dur: 0, cur: -1, drag: null, tr: null, ex: null };
 
 function load() {
-  let st; try { st = { ...DEF, ...JSON.parse(localStorage.getItem(LS) || '{}') } } catch { st = { ...DEF } }
+  let sv = {}; try { sv = JSON.parse(localStorage.getItem(LS) || '{}') || {} } catch { }
+  const st = { ...DEF, ...sv };
+  if ((sv.vver || 0) < 2) Object.assign(st, { vrate: 6.1, vpause: .43, vlead: .48, vver: 2 });
   const c = st.cover; if (c && c.x === .05 && c.y === .72 && c.w === .9 && c.h === .1) st.cover = { ...DEF.cover };
   return st;
 }
@@ -101,14 +103,19 @@ function undo() {
 }
 
 /* ---------- khớp giọng đọc: ước tính thời lượng & bản đồ thời gian ---------- */
-const VSAMPLE = 'Tối hôm đó trời mưa rất to, tôi một mình đi bộ về nhà và nghe thấy tiếng ai đó gọi tên tôi.';
+// Đo thật giọng "Cô gái hoạt ngôn" (CapCut, 18/12/2026): ~6,1 chữ/giây, mỗi dấu ngắt giữa câu ~0,43 s, đầu+cuối câu ~0,48 s.
+const VSAMPLES = [
+  'Tối hôm đó trời mưa rất to, tôi một mình đi bộ về nhà và nghe thấy tiếng ai đó gọi tên tôi.',
+  'Em gái tôi biến mất rồi!',
+  'Ông ấy nhìn tôi, cười nhạt, rồi chậm rãi nói rằng cái nồi này không phải để nấu cơm.'
+];
+const pauses = t => (String(t).trim().replace(/[.!?…]+["'”’)\]]*\s*$/, '').match(/[,;:.!?…]+/g) || []).length;
 function est(l) {
   const w = words(l.vi); if (!w) return 0;
-  const p = (String(l.vi).match(/[,.;:!?…]/g) || []).length;
-  return w / (S.set.vrate || 4.5) + p * .12 + .15;
+  return (S.set.vlead ?? .48) + w / (S.set.vrate || 6.1) + pauses(l.vi) * (S.set.vpause ?? .43);
 }
 const capOf = l => (l.e - l.s) / (S.set.fit ? Math.min(S.set.minSpd, S.set.base || 1) : (S.set.base || 1));
-const maxW = l => Math.max(2, Math.floor((capOf(l) - .15) * (S.set.vrate || 4.5)));
+const maxW = l => Math.max(2, Math.floor((capOf(l) - (S.set.vlead ?? .48)) * (S.set.vrate || 6.1)));
 const isLong = l => est(l) > capOf(l) + .01;
 const isBad = l => isLong(l) || !(l.vi || '').trim() || l.e - l.s < .25;
 const cpsTxt = l => `${l.ok ? '✓ ' : ''}${(l.e - l.s).toFixed(1)}s · ${words(l.vi)} chữ · đọc ~${est(l).toFixed(1)}s`;
@@ -122,7 +129,7 @@ function buildMap() {
     if (l.s < src || l.e <= l.s) continue;
     out += (l.s - src) / b; src = l.s; K.push([src, out]);
     const sd = l.e - l.s; let od = sd / b;
-    if (st.fit) { const need = est(l); if (need > od) { stretched++; if (need > sd / ms) over++; od = Math.min(need, sd / ms) } }
+    if (st.fit) { const need = est(l) && est(l) + .08; if (need > od) { stretched++; if (need > sd / ms) over++; od = Math.min(need, sd / ms) } }
     out += od; src = l.e; K.push([src, out]);
   }
   if (D > src) { out += (D - src) / b; K.push([D, out]) }
@@ -584,7 +591,7 @@ Trả về mảng JSON {i, vi} với i là số thứ tự giữ nguyên.` }], S
 /* ---------- cài đặt che chữ ---------- */
 const getK = k => k.split('.').reduce((o, x) => o?.[x], S.set);
 function setK(k, v) { const p = k.split('.'); let o = S.set; for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = { ...(o[p[i]] || {}) }; o[p[p.length - 1]] = v }
-const LINE_KEYS = ['vrate', 'minSpd', 'base', 'fit'];
+const LINE_KEYS = ['vrate', 'vpause', 'vlead', 'minSpd', 'base', 'fit'];
 function syncUI() {
   document.querySelectorAll('[data-k]').forEach(el => {
     const v = getK(el.dataset.k);
@@ -643,16 +650,36 @@ function bindSettings() {
     };
     $('#' + k + 'Del').onclick = async () => { await idb.set(k, null); await loadImg(k) };
   }
-  $('#vsample').textContent = VSAMPLE;
-  $('#vcopy').onclick = () => navigator.clipboard.writeText(VSAMPLE).then(() => toast('Đã copy câu mẫu'), () => toast('Không copy được, hãy bôi đen và copy tay'));
+  $('#vsample').innerHTML = VSAMPLES.map((t, i) => `<div class="vs"><span>${i + 1}. ${esc(t)}</span><button class="ghost sm" data-copy="${i}">Copy</button>
+    <input type="text" class="mini vsec" data-i="${i}" placeholder="vd 00:00:04:21" style="max-width:150px"></div>`).join('');
+  $('#vsample').onclick = e => { const b = e.target.closest('[data-copy]'); if (b) navigator.clipboard.writeText(VSAMPLES[+b.dataset.copy]).then(() => toast('Đã copy câu ' + (+b.dataset.copy + 1)), () => toast('Không copy được, hãy bôi đen và copy tay')) };
   $('#vcal').onclick = () => {
-    const sec = parseFloat(String($('#vsec').value).replace(',', '.'));
-    const p = (VSAMPLE.match(/[,.;:!?…]/g) || []).length, w = words(VSAMPLE), r = w / (sec - p * .12 - .15);
-    if (!isFinite(r) || r < 1.5 || r > 10) return toast('Số giây không hợp lệ');
-    S.set.vrate = Math.round(r * 10) / 10; saveSet(); syncUI(); renderLines(); toast(`Tốc độ giọng: ${S.set.vrate} chữ/giây`);
+    // nhận "00:00:04:21" (giờ:phút:giây:khung, 30 khung/giây) hoặc "4.7" giây
+    const fps = 30, tc = v => { v = String(v).trim().replace(',', '.'); if (!v) return NaN; const p = v.split(':').map(Number); if (p.some(isNaN)) return NaN; return p.length === 4 ? p[0] * 3600 + p[1] * 60 + p[2] + p[3] / fps : p.length === 1 ? p[0] : NaN };
+    const rows = [...document.querySelectorAll('.vsec')].map(el => ({ t: VSAMPLES[+el.dataset.i], d: tc(el.value) })).filter(r => isFinite(r.d) && r.d > 0);
+    if (!rows.length) return toast('Nhập thời gian đo được, vd 00:00:04:21');
+    let lead = S.set.vlead ?? .48, rate = S.set.vrate || 6.1, pause = S.set.vpause ?? .43;
+    if (rows.length >= 3) {
+      // bình phương nhỏ nhất cho d = lead + chữ/rate + ngắt*pause
+      const X = rows.map(r => [1, words(r.t), pauses(r.t)]), y = rows.map(r => r.d);
+      const A = [0, 1, 2].map(i => [0, 1, 2].map(j => X.reduce((a, x) => a + x[i] * x[j], 0))), bb = [0, 1, 2].map(i => X.reduce((a, x, k) => a + x[i] * y[k], 0));
+      for (let i = 0; i < 3; i++) { const piv = A[i][i]; if (Math.abs(piv) < 1e-9) break; for (let j = 0; j < 3; j++) if (j !== i) { const f = A[j][i] / piv; for (let k = 0; k < 3; k++) A[j][k] -= f * A[i][k]; bb[j] -= f * bb[i] } }
+      const sol = [0, 1, 2].map(i => bb[i] / A[i][i]);
+      if (sol.every(isFinite) && sol[1] > .05 && sol[0] > -.2 && sol[0] < 2 && sol[2] >= 0 && sol[2] < 1.5) { lead = Math.max(0, sol[0]); rate = 1 / sol[1]; pause = sol[2] }
+      else return toast('Số đo chưa hợp lý, kiểm tra lại các ô');
+    } else {
+      const r = rows[0]; rate = words(r.t) / (r.d - lead - pauses(r.t) * pause);
+      if (!isFinite(rate) || rate < 2 || rate > 12) return toast('Số đo chưa hợp lý, kiểm tra lại');
+    }
+    Object.assign(S.set, { vrate: Math.round(rate * 10) / 10, vpause: Math.round(pause * 100) / 100, vlead: Math.round(lead * 100) / 100 });
+    saveSet(); syncUI(); renderLines(); vInfo();
+    toast(`Đã cập nhật: ${S.set.vrate} chữ/giây · ngắt ${S.set.vpause}s · đầu/cuối ${S.set.vlead}s`, 4000);
   };
+  vInfo();
   syncUI(); loadImg('frame'); loadImg('logo');
 }
+
+function vInfo() { const e = $('#vInfo'); if (e) e.textContent = `Đang dùng: ${S.set.vrate} chữ/giây · mỗi dấu ngắt giữa câu ${S.set.vpause}s · đầu/cuối câu ${S.set.vlead}s`; }
 
 /* ---------- đọc MP4 (mp4box) ---------- */
 const CH = 4 << 20;
