@@ -1174,5 +1174,6 @@ $('#exStop').onclick = () => { if (S.ex) S.ex.stop = true };
 
 /* ---------- khởi động ---------- */
 bindSettings(); renderLines(); updBtns(); draw();
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.t === 'wh-update' && !$('#updbar')) { const d = document.createElement('div'); d.id = 'updbar'; d.innerHTML = 'Có bản cập nhật mới <button class="sm">Tải lại</button>'; d.querySelector('button').onclick = () => { if (S.ex || S.tr) return toast('Đang chạy tác vụ — đợi xong rồi tải lại'); location.reload() }; document.body.appendChild(d) } });
 if (!window.VideoEncoder || !window.VideoDecoder) $('#browserWarn').classList.remove('hidden');
 window.addEventListener('beforeunload', e => { if (S.ex || S.tr) { e.preventDefault(); e.returnValue = '' } });

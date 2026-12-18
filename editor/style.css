@@ -95,3 +95,4 @@ details>summary{margin:10px 0 4px}
 .kitbox{background:#15151b;border:1px solid #33333d;border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .ghostbtn{background:#2a2a33;color:#ddd;border-radius:9px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer}
 .ln textarea,#revVi{field-sizing:content}
+#updbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:30;display:flex;gap:10px;align-items:center;background:#2a2a33;border:1px solid #fe2c55;padding:6px 8px 6px 14px;border-radius:10px;font-size:14px}
