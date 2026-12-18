@@ -1,242 +1,156 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111">
-<title>Edit video aff</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>">
-<link rel="stylesheet" href="style.css">
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="../config.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dịch video Trung → Việt</title>
+<meta name="theme-color" content="#16161b">
+<link rel="stylesheet" href="style.css?v=20">
+<script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.3/dist/mp4box.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:10px;align-items:center"><a href="../" class="back" title="Về Weekly Hours">←<span class="hide-sm"> Weekly Hours</span></a><h1>🎬 Edit video aff</h1></div>
-  <div style="display:flex;gap:6px"><button id="btnReset" class="ghost" title="Xoá bài đang làm, giữ cài đặt" aria-label="Làm lại từ đầu">🔄<span class="lbl"> Làm lại</span></button><button id="btnSettings" class="ghost" aria-label="Cài đặt">⚙️<span class="lbl hide-sm"> Cài đặt</span></button></div>
+  <a class="back" href="../">← Weekly</a>
+  <h1>🎬 Dịch video Trung → Việt <span class="ver">v2.0</span></h1>
+  <span class="save" id="savest"></span>
 </header>
 
 <main>
-<div id="acct" class="hint" style="margin:0 2px 4px">Đang kết nối tài khoản…</div>
-<div id="credits" class="hint" style="margin:0 2px 10px"></div>
-<!-- CÀI ĐẶT -->
-<section id="settings" class="card hidden">
-  <h2>Cài đặt (chỉ lưu trên trình duyệt này)</h2>
-  <label>ElevenLabs API key <input id="setEleven" type="password" autocomplete="off" placeholder="chưa có thì để trống"></label>
-  <label>Giọng đọc ElevenLabs (voice ID)
-    <div class="row"><input id="setVoice" placeholder="voice ID"><button id="btnLoadVoices" class="ghost">Tải danh sách giọng</button></div>
-    <select id="voiceList" class="hidden"></select>
-  </label>
-  <label>Model giọng đọc
-    <input id="setTtsModel" list="ttsModels" value="eleven_v3">
-    <datalist id="ttsModels"><option value="eleven_v3"><option value="eleven_v4"><option value="eleven_flash_v2_5"></datalist>
-  </label>
-  <label>Model tách lời <input id="setSttModel" value="scribe_v2"></label>
-  <hr>
-  <label>Claude API key (không bắt buộc) <input id="setClaude" type="password" autocomplete="off" placeholder="để trống thì dùng cách copy prompt dán vào chat"></label>
-  <label>Model Claude <input id="setClaudeModel" value="claude-opus-5-5"></label>
-  <label class="check"><input id="syncKeys" type="checkbox" checked> Đồng bộ cả API key lên tài khoản Google (để máy khác dùng luôn)</label>
-  <p class="hint">Key nằm trong dữ liệu Weekly Hours của bạn, chỉ tài khoản của bạn đọc được. Ai đăng nhập được Google của bạn thì cũng thấy key, nên đặt giới hạn credit cho key trên ElevenLabs. Tắt ô này thì key chỉ nằm trên máy đang dùng.</p>
-  <div class="row"><button id="btnSaveSettings">Lưu</button><button id="btnClearKeys" class="ghost danger">Xoá key</button></div>
-  <p class="hint">Key không bao giờ nằm trên GitHub.</p>
-</section>
+  <div class="warn hidden" id="browserWarn">Trình duyệt này không xuất được video. Hãy mở trang này bằng <b>Chrome</b> hoặc <b>Edge</b> trên máy tính.</div>
 
-<!-- BƯỚC 1 -->
-<section class="card" id="step1">
-  <h2><span class="num">1</span> Video đối thủ → tách lời</h2>
-  <label>Dán link video TikTok đối thủ
-    <input id="srcUrl" type="url" inputmode="url" placeholder="https://www.tiktok.com/@.../video/... hoặc https://vt.tiktok.com/...">
-  </label>
-  <div id="srcEmbed"></div>
-  <p class="hint">Link chỉ dùng cho <b>Tách tự động (ElevenLabs)</b>: ElevenLabs tự lấy video từ TikTok. Nếu link bị lỗi (video riêng tư, bị chặn) thì chọn file như cũ ở dưới.</p>
-  <label class="file">Hoặc chọn file video đối thủ <input id="srcVideo" type="file" accept="video/*,audio/*"></label>
-  <video id="srcPreview" class="preview hidden" controls playsinline></video>
-  <p id="srcCutInfo" class="hint hidden"></p>
-  <div class="tabs" data-group="stt">
-    <button data-tab="sttManual" class="on">Dán lời thủ công</button>
-    <button data-tab="sttEleven">Tách tự động (ElevenLabs)</button>
-  </div>
-  <div id="sttManual" class="tab">
-    <p class="hint">Mỗi câu 1 dòng. Có thể ghi mốc thời gian đầu dòng, ví dụ <code>0:03 Câu thứ hai</code>. Không ghi thì tool tự chia theo độ dài video.</p>
-    <textarea id="manualText" rows="7" placeholder="Trời ơi mấy bà ơi...&#10;Da cá này giòn rụm luôn..."></textarea>
-    <div class="row"><button id="btnParseManual">Dùng lời này</button><button id="btnSample" class="ghost">Dùng lời mẫu để thử</button></div>
-  </div>
-  <div id="sttEleven" class="tab hidden">
-    <p class="hint">Cần ElevenLabs API key trong Cài đặt. Dùng link TikTok ở trên, hoặc file video nếu đã chọn file (file được ưu tiên). ElevenLabs trả về lời và mốc thời gian từng câu.</p>
-    <button id="btnStt">Tách lời</button>
-  </div>
-  <div id="srcLines"></div>
-</section>
+  <div class="layout">
+    <!-- Cột trái: xem trước -->
+    <section class="card prevcard" id="prevcard">
+      <h2><span class="num">1</span>Chọn video</h2>
+      <label class="file">Video tiếng Trung (MP4/MOV)
+        <input type="file" id="fileIn" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v">
+      </label>
+      <div class="hint" id="finfo">Chưa chọn video. Video chỉ xử lý trên máy bạn, không tải lên đâu cả (trừ phần âm thanh gửi cho Gemini để dịch).</div>
 
-<!-- BƯỚC 2 -->
-<section class="card" id="step2">
-  <h2><span class="num">2</span> Lời của bạn</h2>
-  <div class="tabs" data-group="mode">
-    <button data-tab="modeKeep" class="on">Giữ nguyên lời</button>
-    <button data-tab="modeRewrite">Viết lại lời</button>
-  </div>
-  <div id="modeKeep" class="tab">
-    <p class="warn">⚠️ Giữ nguyên lời đối thủ: TikTok có thể coi là nội dung trùng lặp / không nguyên bản, dễ bị giảm đề xuất hoặc không được tính hoa hồng. Nên sửa ít nhất câu mở đầu và câu kêu gọi cho khác đi.</p>
-    <button id="btnKeep">Dùng nguyên lời</button>
-  </div>
-  <div id="modeRewrite" class="tab hidden">
-    <label>Tên sản phẩm của bạn <input id="productName" placeholder="vd: Da cá mắm tỏi"></label>
-    <label>Ghi chú thêm (giá, khuyến mãi, cách xưng hô...) <input id="productNote" placeholder="vd: xưng em, gọi khách là mấy bà, đang giảm 50%"></label>
-    <div class="row"><button id="btnRewriteAI">Viết lại bằng Claude (cần key)</button><button id="btnCopyPrompt" class="ghost">Copy prompt để dán vào chat</button></div>
-    <details><summary>Dán kết quả từ chat vào đây</summary>
-      <textarea id="pasteJson" rows="5" placeholder='[{"section":"mo_dau","text":"...","scene":"..."}]'></textarea>
-      <button id="btnUseJson">Dùng kết quả này</button>
-    </details>
-  </div>
-  <details id="fxCopyBox" class="hidden"><summary>🎭 Thêm hiệu ứng đọc + cảnh cần có bằng chat Claude (miễn phí)</summary>
-    <p class="hint">1. Bấm Copy prompt → 2. Dán vào chat Claude (claude.ai) → 3. Copy câu trả lời, dán vào ô dưới → 4. Bấm Dùng kết quả. Chữ của bạn giữ nguyên, chỉ thêm hiệu ứng và cảnh.</p>
-    <button id="btnCopyFx">📋 Copy prompt</button>
-    <textarea id="pasteFx" rows="5" placeholder="Dán câu trả lời của Claude vào đây"></textarea>
-    <button id="btnUseFx">Dùng kết quả</button>
-  </details>
-  <div id="aiFxBox" class="hidden">
-    <button id="btnAiFx" class="ghost">✨ Claude thêm hiệu ứng đọc + viết cảnh cần có (tốn phí)</button>
-    <p class="hint">Claude xem khung hình video gốc (nếu đã chọn file ở bước 1) rồi chèn hiệu ứng đọc và viết "cảnh cần có" cho từng câu, giữ nguyên chữ. <span id="aiFxHint">Mỗi lần khoảng 1.500–2.500đ với Opus, chỉ chạy khi bạn bấm.</span></p>
-  </div>
-  <div id="scriptTable"></div>
-  <button id="btnAddLine" class="ghost hidden">+ Thêm câu</button>
-</section>
-
-<!-- BƯỚC 3 -->
-<section class="card" id="step3">
-  <h2><span class="num">3</span> Giọng đọc</h2>
-  <div class="tabs" data-group="voice">
-    <button data-tab="voiceRec" class="on">Tự thu âm từng câu</button>
-    <button data-tab="voiceEleven">ElevenLabs đọc</button>
-    <button data-tab="voiceNone">Không lời (chỉ chữ + nhạc)</button>
-  </div>
-  <div id="voiceRec" class="tab"><p class="hint">Bấm 🎙 ở từng câu bên dưới để thu, bấm lại để dừng.</p></div>
-  <div id="voiceEleven" class="tab hidden">
-    <details open><summary>Giọng đang dùng: <b id="curVoice">chưa chọn</b></summary>
-      <div class="row"><button id="btnMyVoices" class="ghost">Giọng của tôi</button></div>
-      <p class="hint">Tìm giọng tiếng Việt trong thư viện ElevenLabs. Muốn giọng trầm: chọn Nam và gõ <code>deep</code> (trầm) hoặc <code>calm</code> (điềm đạm), nghe thử rồi bấm "Dùng giọng này".</p>
-      <div class="row">
-        <select id="vfGender" style="width:auto"><option value="">Nam + nữ</option><option value="male">Nam</option><option value="female">Nữ</option></select>
-        <input id="vfSearch" placeholder="từ khoá, vd: deep, young, sales">
-        <button id="btnFindVoices">Tìm giọng tiếng Việt</button>
+      <div class="stage hidden" id="stage">
+        <canvas id="pv"></canvas>
+        <video id="vid" playsinline preload="auto" muted></video>
       </div>
-      <div id="voiceResults"></div>
-    </details>
-    <details><summary>Chỉnh giọng đọc</summary>
-      <label>Model
-        <select id="vsModel"><option value="eleven_v3">Eleven v3 (có hiệu ứng [..])</option><option value="eleven_v4">Eleven v4 (có hiệu ứng [..])</option><option value="eleven_flash_v2_5">Flash v2.5 (nhanh, rẻ, không hiệu ứng)</option></select></label>
-      <p id="fxHint" class="hint hidden">Model này không hiểu hiệu ứng [..], tool sẽ tự bỏ các tag khi đọc.</p>
-      <label>Cảm xúc
-        <select id="vsStability"><option value="0">Sáng tạo: nhiều cảm xúc, hợp hiệu ứng</option><option value="0.5">Tự nhiên</option><option value="1">Ổn định: đều giọng, ít cảm xúc</option></select></label>
-      <label>Tốc độ đọc <span id="vsSpeedVal"></span><input id="vsSpeed" type="range" min="0.7" max="1.2" step="0.05" value="1"></label>
-      <label>Phong cách (đẩy chất giọng gốc) <span id="vsStyleVal"></span><input id="vsStyle" type="range" min="0" max="1" step="0.05" value="0"></label>
-      <label>Giống giọng gốc <span id="vsSimilarityVal"></span><input id="vsSimilarity" type="range" min="0" max="1" step="0.05" value="0.75"></label>
-      <label class="check"><input id="vsBoost" type="checkbox" checked> Tăng độ rõ giọng (speaker boost)</label>
-    </details>
-    <p class="hint">Hiệu ứng đọc: ở bước 2, dùng ô 🎭 dưới mỗi câu để chèn [excited], [laughs], [whispers]... vào đúng chỗ.</p>
-    <p id="ttsCost" class="hint"></p>
-    <button id="btnTtsAll">Đọc tất cả câu</button>
-  </div>
-  <div id="voiceNone" class="tab hidden"><p class="hint">Mỗi câu kéo dài theo độ dài chữ (khoảng 14 ký tự/giây), chữ hiện trên video.</p></div>
-  <div id="speedBox" class="card" style="background:#141418;margin:10px 0">
-    <label>Tốc độ đọc chung <b id="spGlobalVal">x1.00</b><input id="spGlobal" type="range" min="1" max="1.6" step="0.05" value="1"></label>
-    <label class="check"><input id="spMatch" type="checkbox" checked> Khớp tốc độ video gốc (câu nào dài hơn lời gốc thì tự đọc nhanh hơn, tối đa x2)</label>
-    <label class="check"><input id="spTrim" type="checkbox" checked> Cắt khoảng lặng đầu và cuối mỗi câu</label>
-    <p class="hint">Tăng tốc giữ nguyên độ trầm của giọng.</p>
-  </div>
-  <div id="voiceTable"></div>
-  <div id="voiceDl" class="hidden">
-    <h3 style="margin:14px 0 4px">⬇️ Tải giọng đọc về (để edit thêm ở app khác)</h3>
-    <div class="row"><button id="btnDlVoiceAll">Cả bài (1 file, đúng thời gian)</button><button id="btnDlVoiceZip" class="ghost">Từng câu (.zip)</button></div>
-    <p id="voiceDlHint" class="hint"></p>
-    <div id="voiceDlOut"></div>
-  </div>
-</section>
+      <div class="ctrl hidden" id="ctrl">
+        <div class="row tight">
+          <button class="ghost sm" id="prevLine" title="Câu trước">⏮</button>
+          <button id="playBtn" class="sm">▶ Phát</button>
+          <button class="ghost sm" id="nextLine" title="Câu sau">⏭</button>
+          <span class="tc" id="tc">00:00 / 00:00</span>
+          <label class="check mini"><input type="checkbox" id="rawChk"> Xem bản gốc</label>
+          <label class="check mini"><input type="checkbox" id="sndChk"> Nghe tiếng gốc</label>
+        </div>
+        <input type="range" id="seek" min="0" max="1" step="0.01" value="0">
+        <div class="hint">👆 <b>Kéo chuột trên video</b> để vẽ vùng che chữ Trung. Kéo bên trong khung để di chuyển, kéo góc dưới phải để đổi cỡ.</div>
+      </div>
+    </section>
 
-<!-- BƯỚC 4 -->
-<section class="card" id="step4">
-  <h2><span class="num">4</span> Clip bạn quay</h2>
-  <details open><summary>Danh sách cảnh cần quay (theo thứ tự)</summary>
-    <ol id="shotList"></ol>
-    <button id="btnCopyShots" class="ghost">Copy danh sách</button>
-  </details>
-  <label class="file">Chọn các clip đã quay (chọn nhiều) <input id="clipFiles" type="file" accept="video/*" multiple></label>
-  <p id="clipStatus" class="hint"></p>
-  <div id="clipGrid" class="grid"></div>
-  <p id="quickInfo" class="hint hidden"></p>
-  <button id="btnQuick" class="big hidden">⚡ Ghép nhanh theo thứ tự & xem trước</button>
-  <div id="advAssign">
-  <div class="row">
-    <button id="btnAssignOrder">Xếp theo thứ tự quay</button>
-    <button id="btnAssignAI" class="ghost hidden">AI xem clip rồi tự xếp (tốn phí Claude)</button>
-  </div>
-  <label class="hidden">Cách ghép clip
-    <select id="cutMode"><option value="scene">Nối clip theo thứ tự, đổi cảnh theo nhịp (như video mẫu)</option><option value="line">Mỗi câu một cảnh</option></select></label>
-  <div id="sceneOpts" class="row hidden">
-    <label style="flex:1">Độ dài mỗi cảnh
-      <select id="sceneLen"><option value="0">Theo nhịp video gốc (nếu đã chọn file ở bước 1)</option><option value="2">~2 giây</option><option value="3">~3 giây</option><option value="4">~4 giây</option><option value="5">~5 giây</option></select></label>
-    <button id="btnResplit" class="ghost">Chia lại cảnh</button>
-  </div>
-  <label>Clip ngắn hơn câu thì
-    <select id="shortMode"><option value="loop">Lặp lại từ đầu clip</option><option value="slow">Làm chậm clip cho vừa (chậm nhất 0.5x)</option></select></label>
-  <div id="assignTable"></div>
-  </div>
-</section>
+    <!-- Cột phải: các bước -->
+    <div class="steps">
+      <section class="card">
+        <h2><span class="num">2</span>Nghe &amp; dịch bằng Gemini</h2>
+        <label>Gemini API key
+          <input type="password" id="key" placeholder="AIza…" autocomplete="off">
+        </label>
+        <div class="hint">Lấy miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Key chỉ lưu trên máy này.</div>
+        <details>
+          <summary>Tuỳ chỉnh cách dịch</summary>
+          <label>Model
+            <input type="text" id="model" placeholder="gemini-2.5-flash">
+          </label>
+          <label>Phong cách dịch
+            <textarea id="style" rows="3"></textarea>
+          </label>
+          <label>Tên riêng / cách xưng hô cố định (mỗi dòng: Trung = Việt)
+            <textarea id="gloss" rows="2" placeholder="林晚 = Lâm Vãn&#10;老公 = anh/chồng"></textarea>
+          </label>
+        </details>
+        <button class="big" id="trBtn" disabled>🎧 Nghe &amp; dịch cả video</button>
+        <div class="prog hidden" id="trProg"><div class="bar"><i></i></div><span class="ptxt"></span><button class="ghost sm" id="trStop">Dừng</button></div>
+        <div class="row">
+          <label class="file inline">hoặc nhập SRT có sẵn <input type="file" id="srtIn" accept=".srt,text/plain"></label>
+        </div>
+      </section>
 
-<!-- BƯỚC 5 -->
-<section class="card" id="step5">
-  <h2><span class="num">5</span> Nhạc nền & xuất video</h2>
-  <label class="file">Nhạc nền (không bắt buộc) <input id="musicFile" type="file" accept="audio/*"></label>
-  <label>Âm lượng nhạc <input id="musicVol" type="range" min="0" max="1" step="0.05" value="0.15"></label>
-  <label class="check"><input id="keepClipAudio" type="checkbox"> Giữ tiếng gốc của clip (khi lúc quay bạn có nói)</label>
-  <label>Âm lượng tiếng clip <input id="clipVol" type="range" min="0" max="1" step="0.05" value="0.6"></label>
-  <label class="check"><input id="showSubs" type="checkbox" checked> Hiện chữ phụ đề trên video</label>
-  <label>Độ phân giải
-    <select id="resolution"><option value="720">720×1280 (nhẹ, hợp iPhone)</option><option value="1080">1080×1920 (Full HD, nét hơn)</option></select>
-  </label>
-  <label>Chất lượng
-    <select id="quality"><option value="std">Tiêu chuẩn (file nhẹ)</option><option value="high">Cao</option><option value="max">Rất cao (file nặng)</option></select>
-    <span id="qualityHint" class="hint"></span>
-  </label>
-  <div class="row">
-    <button id="btnPreview" class="ghost" style="flex:1;padding:14px;font-size:16px">▶️ Xem trước</button>
-    <button id="btnStopPreview" class="ghost danger hidden" style="padding:14px">⏹ Dừng</button>
+      <section class="card">
+        <h2><span class="num">3</span>Che chữ Trung &amp; chữ Việt</h2>
+        <div class="seg" id="modeSeg">
+          <button data-v="blur">Làm mờ</button>
+          <button data-v="solid">Nền màu</button>
+        </div>
+        <div class="grid2">
+          <label id="blurL">Độ mờ <input type="range" id="blur" min="0.5" max="5" step="0.1"></label>
+          <label id="dimL">Tối nền <input type="range" id="dim" min="0" max="90" step="1"></label>
+          <label id="colorL" class="hidden">Màu nền <input type="color" id="color"></label>
+          <label>Cỡ chữ <input type="range" id="tsize" min="2.5" max="10" step="0.1"></label>
+          <label>Màu chữ <input type="color" id="tcolor"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="outline"> Viền đen quanh chữ</label>
+        <label class="check"><input type="checkbox" id="bold"> Chữ đậm</label>
+        <label class="check"><input type="checkbox" id="always"> Che suốt video (bỏ chọn = chỉ che khi đang có lời)</label>
+        <div class="row tight"><span class="hint">Vùng che:</span>
+          <button class="ghost sm" data-preset="bottom">Dưới</button>
+          <button class="ghost sm" data-preset="mid">Giữa-dưới</button>
+          <button class="ghost sm" data-preset="top">Trên</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="row between">
+          <h2 style="margin:0"><span class="num">4</span>Lời thoại <span class="tag" id="lcount">0 câu</span></h2>
+          <div class="row tight">
+            <label class="check mini"><input type="checkbox" id="zhChk"> Hiện tiếng Trung</label>
+            <label class="check mini"><input type="checkbox" id="follow" checked> Tự cuộn</label>
+          </div>
+        </div>
+        <div class="row tight">
+          <button class="ghost sm" id="addLine">＋ Thêm câu tại đây</button>
+          <button class="ghost sm" id="srtBtn">⬇ Tải SRT</button>
+          <button class="ghost sm danger" id="clrLines">Xoá hết</button>
+        </div>
+        <div class="hint">Chữ <span class="long">cam</span> = câu hơi dài so với thời gian, giọng đọc có thể không kịp. Sửa ngắn lại cho khớp.</div>
+        <div id="lines" class="lines"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="num">5</span>Xuất video</h2>
+        <div class="grid2">
+          <label>Âm thanh
+            <select id="audio">
+              <option value="mute">Tắt tiếng (video không lời)</option>
+              <option value="keep">Giữ tiếng gốc</option>
+            </select>
+          </label>
+          <label>Chất lượng
+            <select id="q">
+              <option value="auto">Chuẩn</option>
+              <option value="high">Cao (file nặng hơn)</option>
+              <option value="small">Nhẹ</option>
+            </select>
+          </label>
+        </div>
+        <button class="big" id="exBtn" disabled>🎬 Xuất video đã che chữ + phụ đề Việt</button>
+        <div class="prog hidden" id="exProg"><div class="bar"><i></i></div><span class="ptxt"></span><button class="ghost sm" id="exStop">Dừng</button></div>
+        <div id="exDone"></div>
+        <button class="ghost big" id="srtBtn2">⬇ Tải file SRT (để lồng giọng trong CapCut)</button>
+
+        <details class="guide" open>
+          <summary>Lồng giọng "Cô gái hoạt ngôn" trong CapCut</summary>
+          <ol>
+            <li>Mở CapCut trên máy tính, nhập video <b>…_vi.mp4</b> vừa xuất.</li>
+            <li>Vào <b>Văn bản → Phụ đề cục bộ</b> (Local captions), nhập file <b>.srt</b>. Phụ đề sẽ khớp đúng thời gian.</li>
+            <li>Chọn tất cả đoạn phụ đề → mục <b>Chuyển văn bản thành giọng nói</b> → chọn <b>Cô gái hoạt ngôn</b> → Áp dụng.</li>
+            <li>Ẩn track phụ đề (bấm biểu tượng con mắt) vì chữ đã có sẵn trên video, chỉ giữ track giọng.</li>
+            <li>Câu nào giọng dài hơn khoảng trống: tăng tốc riêng đoạn giọng đó, hoặc sửa câu ngắn lại ở bước 4 rồi tải SRT lại.</li>
+          </ol>
+          <div class="hint">Tên mục có thể hơi khác tuỳ phiên bản CapCut.</div>
+        </details>
+      </section>
+    </div>
   </div>
-  <button id="btnRender" class="big">Xuất video</button>
-  <p class="hint">Xem trước phát ngay có tiếng, không cần chờ xuất. Xuất video chạy theo thời gian thực (video 30 giây mất khoảng 30 giây). Giữ màn hình mở, đừng chuyển tab.</p>
-  <div id="renderStatus"></div>
-  <canvas id="canvas" class="preview hidden"></canvas>
-  <div id="output"></div>
-</section>
 </main>
-
-<div id="trimModal" class="modal hidden">
-  <div class="modal-box">
-    <div class="row" style="justify-content:space-between;margin:0"><b id="trimTitle"></b><button class="sm ghost" data-trim="cancel">✕</button></div>
-    <div id="trimText" class="hint" style="margin:2px 0 6px"></div>
-    <div class="trim-stage"><video id="trimVideo" playsinline muted preload="auto"></video>
-      <button id="trimMute" class="sm ghost trim-mute" data-trim="mute">🔇</button></div>
-    <div class="trim-track"><div id="trimBar"></div></div>
-    <input id="trimRange" type="range" min="0" step="0.1" value="0">
-    <div class="row" style="justify-content:center;margin:4px 0"><b id="trimVal" style="font-size:17px"></b></div>
-    <div class="row" style="justify-content:center">
-      <button class="ghost" data-trim="-1">−1s</button><button class="ghost" data-trim="-0.1">−0.1</button>
-      <button class="ghost" data-trim="+0.1">+0.1</button><button class="ghost" data-trim="+1">+1s</button>
-    </div>
-    <div class="row" style="justify-content:center">
-      <button id="trimPlay" data-trim="play" style="flex:1">▶️ Xem thử đoạn này</button>
-      <button class="ghost" data-trim="loop">🔁 Lặp lại: bật</button>
-    </div>
-    <p class="hint" style="text-align:center">Kéo thanh để chọn mốc bắt đầu. Đang phát mà thấy chỗ đẹp thì bấm "Bắt đầu từ đây".</p>
-    <div class="row">
-      <button class="ghost" data-trim="here" style="flex:1">📍 Bắt đầu từ đây</button>
-      <button data-trim="save" style="flex:1">✅ Lưu</button>
-    </div>
-  </div>
-</div>
-<div id="toast" class="hidden"></div>
-<script type="module" src="app.js"></script>
+<div class="toast" id="toast"></div>
+<script src="app.js?v=20"></script>
 </body>
 </html>

@@ -20,6 +20,9 @@ Chưa cài Firebase thì app vẫn chạy nhưng chỉ lưu trên trình duyệt
 
 Tab **Tài chính → Giao dịch → Xuất sang bảng sổ thu chi**: copy hoặc tải CSV theo tháng/năm, cột đúng thứ tự tab "Kalmo thu chi".
 
-## Tool edit video aff (`/editor/`)
+## Dịch video Trung → Việt (`/editor/`)
 
-Mở `https://windent.github.io/weekly-hours/editor/`. Chạy hoàn toàn trên trình duyệt (cả iPhone): tách lời video đối thủ (ElevenLabs hoặc dán tay) → giữ nguyên hoặc viết lại lời (Claude hoặc copy prompt dán vào chat) → giọng đọc (tự thu âm / ElevenLabs / không lời) → ghép clip tự quay theo từng câu → nhạc nền, phụ đề → xuất video dọc 9:16. API key chỉ lưu trong trình duyệt, không nằm trong repo. Không đụng tới app Weekly Hours.
+Mở `https://windent.github.io/weekly-hours/editor/` bằng Chrome/Edge trên máy tính. Chạy hoàn toàn trên trình duyệt:
+chọn video MP4 → Gemini nghe tiếng Trung & dịch sang tiếng Việt (chia đoạn ~4 phút, cắt ở chỗ im lặng) → sửa lời, chỉnh thời gian →
+kéo chọn vùng chữ Trung để che (làm mờ / nền màu) → chữ Việt đè lên vùng che, khớp thời gian SRT → xuất MP4 (không lời hoặc giữ tiếng gốc)
++ tải file SRT để lồng giọng "Cô gái hoạt ngôn" trong CapCut. Gemini API key và bản dịch chỉ lưu trong trình duyệt.
