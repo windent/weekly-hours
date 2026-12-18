@@ -6,7 +6,7 @@ const $ = s => document.querySelector(s);
 const LS = 'nm:set:v1';
 const STYLE_DEF = 'Tự nhiên, đời thường như người Việt nói chuyện; xưng hô đúng vai (anh/em, mẹ/con, cô/cháu…); câu ngắn gọn, giàu cảm xúc, dễ nghe khi đọc thành giọng nói.';
 const DEF = {
-  key: '', model: 'gemini-2.5-flash', style: STYLE_DEF, gloss: '',
+  key: '', model: 'auto', style: STYLE_DEF, gloss: '',
   cover: { x: .12, y: .83, w: .76, h: .12 }, mode: 'blur', blur: 2, dim: 40, color: '#000000',
   tsize: 5.5, tcolor: '#ffffff', outline: true, bold: true, always: true,
   audio: 'mute', q: 'auto', showZh: false,
@@ -22,6 +22,7 @@ function load() {
   let sv = {}; try { sv = JSON.parse(localStorage.getItem(LS) || '{}') || {} } catch { }
   const st = { ...DEF, ...sv };
   if ((sv.vver || 0) < 2) Object.assign(st, { vrate: 6.1, vpause: .43, vlead: .48, vver: 2 });
+  if (!st.model || st.model === 'gemini-2.5-flash') st.model = 'auto';
   const c = st.cover; if (c && c.x === .05 && c.y === .72 && c.w === .9 && c.h === .1) st.cover = { ...DEF.cover };
   return st;
 }
@@ -165,13 +166,12 @@ async function loadImg(k) { try { const b = await idb.get(k); IMG[k] = b ? await
 function imgUI() { for (const k of ['frame', 'logo']) { const e = $('#' + k + 'St'); if (e) e.textContent = IMG[k] ? `✓ đã có (${IMG[k].width}×${IMG[k].height})` : 'chưa có'; const d = $('#' + k + 'Del'); if (d) d.classList.toggle('hidden', !IMG[k]) } }
 
 /* ---------- vẽ khung hình (dùng chung cho xem trước & xuất) ---------- */
-function lineAt(t) {
-  const L = S.lines;
+function lineAt(t, L = S.lines) {
   let lo = 0, hi = L.length - 1, r = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].s <= t) { r = m; lo = m + 1 } else hi = m - 1 }
   return r >= 0 && t < L[r].e ? r : -1;
 }
-function nearLine(t) { const i = lineAt(t); if (i >= 0) return true; return lineAt(t + .25) >= 0 || lineAt(t - .25) >= 0 }
+function nearLine(t, L = S.lines) { return lineAt(t, L) >= 0 || lineAt(t + .25, L) >= 0 || lineAt(t - .25, L) >= 0 }
 
 function drawSource(ctx, src, W, H, rot) {
   const st = S.set, z = (st.zoom || 100) / 100;
@@ -222,10 +222,10 @@ function render(ctx, src, W, H, t, o = {}) {
   ctx.filter = 'none'; ctx.globalAlpha = 1;
   drawSource(ctx, src, W, H, o.rot || 0);
   if (o.raw) return;
-  const li = lineAt(t);
+  const LN = o.lines || S.lines, li = lineAt(t, LN);
   const sample = li < 0 && o.sample ? SAMPLE_VI : '';
   // 1. che chữ Trung
-  if (st.always || nearLine(t) || sample) {
+  if (st.always || nearLine(t, LN) || sample) {
     if (st.mode !== 'none') coverRect(ctx, st.cover, W, H, st.mode);
     if (st.cover2) coverRect(ctx, st.cover2, W, H, st.mode === 'none' ? 'solid' : st.mode);
   }
@@ -259,8 +259,8 @@ function render(ctx, src, W, H, t, o = {}) {
   }
   // 5. phụ đề Việt (trong vùng 1)
   const [rx, ry, rw, rh] = px(st.cover, W, H);
-  if (((li >= 0 && S.lines[li].vi) || sample) && rw > 2 && rh > 2) {
-    let text = sample || S.lines[li].vi.trim(); if (st.upper) text = text.toLocaleUpperCase('vi');
+  if (((li >= 0 && LN[li].vi) || sample) && rw > 2 && rh > 2) {
+    let text = sample || LN[li].vi.trim(); if (st.upper) text = text.toLocaleUpperCase('vi');
     const box = st.tstyle === 'box';
     let fs = st.tsize / 100 * Math.min(W, H), lines, lh;
     for (let k = 0; k < 6; k++) {
@@ -380,6 +380,8 @@ document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
 $('#fileIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   if (S.tr || S.ex) { toast('Đang chạy tác vụ, hãy dừng trước'); return }
+  if (S.rev) revClose();
+  undoStack.length = 0; $('#undoBtn').disabled = true; S.stopAt = null; vid.playbackRate = 1;
   S.file = f; if (S.url) URL.revokeObjectURL(S.url);
   S.url = URL.createObjectURL(f); vid.src = S.url; vid.muted = !$('#sndChk').checked;
   S.pkey = `nm:p:${f.name}:${f.size}`;
@@ -389,7 +391,7 @@ $('#fileIn').onchange = async e => {
   $('#stage').classList.remove('hidden'); $('#ctrl').classList.remove('hidden');
   $('#finfo').textContent = `${f.name} · ${(f.size / 1048576).toFixed(0)} MB · đang đọc…`;
   await new Promise(r => { vid.onloadedmetadata = r; vid.onerror = r });
-  S.dur = vid.duration || 0; $('#seek').max = S.dur;
+  S.dur = isFinite(vid.duration) ? vid.duration : 0; $('#seek').max = S.dur; fitInfo(); draw();
   $('#finfo').textContent = vid.videoWidth
     ? `${f.name} · ${vid.videoWidth}×${vid.videoHeight} · ${fmt(S.dur, false)} · ${(f.size / 1048576).toFixed(0)} MB`
     : `${f.name} · trình duyệt không phát được video này để xem trước (vẫn thử xuất được nếu là H.264/H.265).`;
@@ -441,7 +443,7 @@ box.addEventListener('change', e => {
   l[k] = v; if (l.e <= l.s) l.e = l.s + .5;
   const order = S.lines.map(x => x.s).join();
   S.lines.sort((a, b) => a.s - b.s);
-  if (order !== S.lines.map(x => x.s).join()) renderLines(); else { e.target.value = fmt(v); refreshRow(x.r, x.i) }
+  if (order !== S.lines.map(x => x.s).join()) { if (S.rev) revClose(); renderLines() } else { e.target.value = fmt(v); refreshRow(x.r, x.i) }
   saveLines(); draw();
 });
 box.addEventListener('click', e => {
@@ -470,7 +472,7 @@ $('#clrLines').onclick = () => { if (S.lines.length && confirm('Xoá toàn bộ 
 $('#zhChk').onchange = e => { S.set.showZh = e.target.checked; saveSet(); box.classList.toggle('nozh', !e.target.checked) };
 function dlSRT() {
   if (!S.lines.some(l => (l.vi || '').trim())) return toast('Chưa có lời tiếng Việt để xuất');
-  S.lines = tidy(S.lines);
+  { const n0 = S.lines.length; S.lines = tidy(S.lines); if (S.lines.length !== n0) renderLines() }
   const M = buildMap(), out = S.lines.map(l => ({ ...l, s: mapT(M, l.s), e: mapT(M, l.e) }));
   const b = new Blob(['\uFEFF' + toSRT(out)], { type: 'application/x-subrip' });
   if (!M.ident) toast('SRT đã khớp theo video xuất (đã giãn cho kịp giọng). Nhớ dùng với video xuất từ cùng cài đặt này.', 4500);
@@ -502,7 +504,7 @@ function revOpen() {
   $('#rev').classList.remove('hidden'); $('#rev').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   revGo(cur);
 }
-function revClose() { S.rev = null; S.stopAt = null; vid.pause(); $('#rev').classList.add('hidden'); renderLines() }
+function revClose() { S.rev = null; S.stopAt = null; vid.pause(); vid.playbackRate = 1; $('#rev').classList.add('hidden'); renderLines() }
 function revGo(p) {
   const R = S.rev; if (!R) return;
   if (p >= R.list.length) { revClose(); toast('✓ Đã duyệt xong danh sách'); return }
@@ -543,6 +545,7 @@ $('#revVi').addEventListener('input', e => {
   const r = box.querySelector(`.ln[data-i="${i}"]`); if (r) { const t = r.querySelector('textarea'); t.value = e.target.value; fit(t); refreshRow(r, i) }
 });
 $('#revVi').addEventListener('keydown', e => {
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#revOk').click() }
   else if (e.key === 'Escape') { e.preventDefault(); revPlay() }
   else if (e.ctrlKey && e.key === 'ArrowLeft') { e.preventDefault(); revGo(S.rev.pos - 1) }
@@ -584,7 +587,7 @@ Trả về mảng JSON {i, vi} với i là số thứ tự giữ nguyên.` }], S
     }
     const left = S.lines.filter(isLong).length;
     toast(`Đã rút gọn ${done} câu${left ? ` · còn ${left} câu hơi dài, sửa tay nhé` : ''}. Không ưng thì bấm ↶ Hoàn tác.`, 4500);
-  } catch (e) { toast('Lỗi: ' + e.message, 5000) }
+  } catch (e) { renderLines(); toast('Lỗi: ' + e.message + (done ? ` (đã rút gọn ${done} câu trước khi lỗi)` : ''), 5000) }
   finally { S.fix = null; b.disabled = false; b.textContent = old }
 };
 
@@ -612,7 +615,7 @@ function bindSettings() {
   const st = S.set;
   for (const id of ['key', 'model', 'style', 'gloss']) {
     const el = $('#' + id); el.value = st[id] || '';
-    el.addEventListener('change', () => { st[id] = el.value.trim() || (id === 'model' ? DEF.model : id === 'style' ? STYLE_DEF : ''); if (id !== 'key' && id !== 'gloss') el.value = st[id]; saveSet() });
+    el.addEventListener('change', () => { if (id === 'key' || id === 'model') { autoModel = null; badModels.clear() } st[id] = el.value.trim() || (id === 'model' ? DEF.model : id === 'style' ? STYLE_DEF : ''); if (id !== 'key' && id !== 'gloss') el.value = st[id]; saveSet() });
   }
   for (const id of ['audio', 'q']) { const el = $('#' + id); el.value = st[id]; el.onchange = () => { st[id] = el.value; saveSet() } }
   $('#zhChk').checked = st.showZh; $('#rate').value = st.rate || '1';
@@ -802,22 +805,58 @@ function chunks(pcm, rate, target = 240) {
 
 /* ---------- Gemini ---------- */
 const SCHEMA = { type: 'ARRAY', items: { type: 'OBJECT', properties: { s: { type: 'NUMBER' }, e: { type: 'NUMBER' }, zh: { type: 'STRING' }, vi: { type: 'STRING' } }, required: ['s', 'e', 'zh', 'vi'] } };
-async function gemini(parts, signal, schema = SCHEMA) {
-  const st = S.set, ctl = signal.ctl || (signal.ctl = new AbortController());
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(st.model || DEF.model)}:generateContent`, {
-    method: 'POST', signal: ctl.signal,
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key },
-    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: .3, responseMimeType: 'application/json', responseSchema: schema } })
-  });
+// Tự chọn model Flash mới nhất mà key này dùng được (Google hay ngừng model cũ, vd gemini-2.5-flash báo 404 với key mới).
+const GAPI = 'https://generativelanguage.googleapis.com/v1beta';
+let autoModel = null; const badModels = new Set();
+async function pickModel(signal) {
+  if (autoModel) return autoModel;
+  const r = await fetch(`${GAPI}/models?pageSize=1000`, { headers: { 'x-goog-api-key': S.set.key }, signal });
   const j = await r.json().catch(() => null);
-  if (!r.ok) {
-    const m = j?.error?.message || 'HTTP ' + r.status;
-    const e = new Error(r.status === 429 ? 'Hết lượt Gemini (quota) — đợi 1 phút hoặc đổi key. ' + m : r.status === 400 && /API key/i.test(m) ? 'API key không đúng.' : m);
-    e.retry = r.status === 429 || r.status >= 500; e.wait = r.status === 429 ? 30000 : 4000; throw e;
-  }
-  const c = j?.candidates?.[0], txt = (c?.content?.parts || []).map(p => p.text || '').join('');
-  if (!txt) { const e = new Error('Gemini không trả kết quả (' + (c?.finishReason || j?.promptFeedback?.blockReason || '?') + ')'); e.retry = true; e.wait = 3000; throw e }
-  try { return JSON.parse(txt) } catch { const e = new Error('Gemini trả sai định dạng'); e.retry = true; e.wait = 1000; throw e }
+  if (!r.ok) { const m = j?.error?.message || 'HTTP ' + r.status; throw new Error(/API key/i.test(m) || r.status === 400 || r.status === 403 ? 'API key không đúng hoặc chưa bật Gemini API.' : m) }
+  const ms = (j?.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, '')).filter(n => !badModels.has(n));
+  const ver = n => { const v = n.match(/^gemini-(\d+)(?:\.(\d+))?/); return v ? +v[1] + (+v[2] || 0) / 100 : 0 };
+  const bad = /(lite|image|tts|live|audio|embedding|vision|thinking|exp|robotics|computer|nano|omni)/;
+  const stable = ms.filter(n => /^gemini-\d+(\.\d+)?-flash$/.test(n)).sort((a, b) => ver(b) - ver(a));
+  const pick = stable[0] || ms.find(n => n === 'gemini-flash-latest')
+    || ms.filter(n => /^gemini-\d+(\.\d+)?-flash/.test(n) && !bad.test(n)).sort((a, b) => ver(b) - ver(a))[0]
+    || ms.filter(n => /^gemini-\d+(\.\d+)?-pro$/.test(n)).sort((a, b) => ver(b) - ver(a))[0];
+  if (!pick) throw new Error('Key này không có model Gemini nào dùng được.');
+  autoModel = pick; const h = $('#modelUsed'); if (h) h.textContent = 'Đang dùng: ' + pick;
+  return pick;
+}
+async function gemini(parts, signal, schema = SCHEMA) {
+  const st = S.set, parent = signal.ctl || (signal.ctl = new AbortController());
+  const rc = new AbortController(), kill = () => rc.abort(); parent.signal.addEventListener('abort', kill, { once: true });
+  const tm = setTimeout(() => { rc.timedOut = true; rc.abort() }, 240000);
+  const auto = !st.model || st.model === 'auto';
+  try {
+    const model = auto ? await pickModel(rc.signal) : st.model;
+    let r;
+    try {
+      r = await fetch(`${GAPI}/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST', signal: rc.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': st.key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: .3, responseMimeType: 'application/json', responseSchema: schema } })
+      });
+    } catch (e) {
+      if (rc.timedOut) { const er = new Error('Gemini phản hồi quá lâu'); er.retry = true; er.wait = 2000; throw er }
+      if (parent.signal.aborted) throw new Error('STOP');
+      const er = new Error('Lỗi mạng khi gọi Gemini: ' + e.message); er.retry = true; er.wait = 3000; throw er;
+    }
+    const j = await r.json().catch(() => null);
+    if (!r.ok) {
+      const m = j?.error?.message || 'HTTP ' + r.status;
+      if (r.status === 404 || /no longer available|not found|not supported/i.test(m) && r.status < 500) {
+        if (auto) { badModels.add(model); autoModel = null; const e = new Error('Model cũ đã ngừng, đang chọn model khác…'); e.retry = true; e.wait = 500; throw e }
+        throw new Error(`Model "${model}" không dùng được với key này. Để ô Model là "auto" cho công cụ tự chọn.`);
+      }
+      const e = new Error(r.status === 429 ? 'Hết lượt Gemini (quota) — đang đợi để thử lại. ' + m : r.status === 400 && /API key/i.test(m) ? 'API key không đúng.' : m);
+      e.retry = r.status === 429 || r.status >= 500; e.wait = r.status === 429 ? 30000 : 4000; throw e;
+    }
+    const c = j?.candidates?.[0], txt = (c?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    if (!txt) { const e = new Error('Gemini không trả kết quả (' + (c?.finishReason || j?.promptFeedback?.blockReason || '?') + ')'); e.retry = true; e.wait = 3000; throw e }
+    try { return JSON.parse(txt) } catch { const e = new Error('Gemini trả sai định dạng'); e.retry = true; e.wait = 1000; throw e }
+  } finally { clearTimeout(tm); parent.signal.removeEventListener('abort', kill) }
 }
 function prompt(k, n, dur, prev) {
   const st = S.set;
@@ -835,6 +874,7 @@ async function transcribe() {
   if (!S.file) return;
   if (!S.set.key) { $('#key').focus(); return toast('Dán Gemini API key trước đã') }
   if (S.lines.length && !confirm(`Video này đã có ${S.lines.length} câu. Nghe & dịch lại sẽ thay toàn bộ. Tiếp tục?`)) return;
+  if (S.rev) revClose();
   const sig = S.tr = { stop: false }; updBtns();
   const pg = progUI('#trProg'), lock = await wake();
   try {
@@ -851,7 +891,7 @@ async function transcribe() {
       for (let tr = 0; ; tr++) {
         if (sig.stop) throw new Error('STOP');
         try { out = await gemini([{ inline_data: { mime_type: 'audio/wav', data } }, { text: prompt(k, parts.length, dur, prev) }], sig); break }
-        catch (e) { if (sig.stop) throw new Error('STOP'); if (!e.retry || tr >= 4) throw new Error(`Phần ${k + 1}: ${e.message}`); await sleep(e.wait * (tr + 1)) }
+        catch (e) { if (sig.stop || e.message === 'STOP') throw new Error('STOP'); if (!e.retry || tr >= 5) throw new Error(`Phần ${k + 1}: ${e.message}`); pg(`Phần ${k + 1}: ${e.message} Thử lại sau ${Math.round(e.wait * (tr + 1) / 1000)} giây…`, null); await sleep(e.wait * (tr + 1)) }
       }
       const got = [];
       for (const x of Array.isArray(out) ? out : []) {
@@ -868,12 +908,14 @@ async function transcribe() {
     await one(0, '');
     const ctx0 = (res[0] || []).slice(-8).map(l => `${l.zh} → ${l.vi}`).join('\n');
     let next = 1;
-    const worker = async () => { while (next < parts.length) { const k = next++; await one(k, ctx0) } };
-    await Promise.all(Array.from({ length: Math.min(4, parts.length - 1) }, worker));
+    const worker = async () => { try { while (next < parts.length && !sig.stop) { const k = next++; await one(k, ctx0) } } catch (e) { if (!sig.stop) { sig.stop = true; sig.ctl?.abort() } throw e } };
+    const rs = await Promise.allSettled(Array.from({ length: Math.min(4, parts.length - 1) }, worker));
+    const bad = rs.find(r => r.status === 'rejected' && r.reason?.message !== 'STOP'); if (bad) throw bad.reason;
+    if (rs.some(r => r.status === 'rejected')) throw new Error('STOP');
     pg(`Xong: ${S.lines.length} câu. Xem lại ở bước 4.`, 1, true);
     toast('Đã dịch xong ' + S.lines.length + ' câu');
   } catch (e) {
-    if (e.message === 'STOP' || e.name === 'AbortError') pg('Đã dừng. Các phần đã dịch vẫn được giữ.', null, true);
+    if (e.message === 'STOP' || e.name === 'AbortError') pg(`Đã dừng. Đã giữ ${S.lines.length} câu của các phần dịch xong.`, null, true);
     else { console.error(e); pg('Lỗi: ' + e.message, null, true, true) }
   } finally { S.tr = null; updBtns(); lock?.release?.() }
 }
@@ -919,10 +961,10 @@ async function exportVideo() {
   const pg = progUI('#exProg'); pg('Đang chuẩn bị…', 0);
   let dec, enc, mux, fail = null, n = 0, firstTs = null, lastT = 0, W, H, rot = 0, gop = 60;
   const t0 = performance.now();
-  const M = buildMap();
+  const M = buildMap(), LN = S.lines.map(l => ({ ...l }));
   const keep = S.set.audio === 'keep' && M.ident;
   if (S.set.audio === 'keep' && !M.ident) toast('Video có giãn tốc độ nên không giữ được tiếng gốc — xuất không lời.', 4000);
-  let oc, octx, aFirst = true, aCfg = null, aId = -1, fd = 1e6 / 30, nextOut = 0;
+  let oc, octx, aFirst = true, aCfg = null, aId = -1, fd = 1e6 / 30, nextOut = 0, lastPg = 0;
   try {
     if (fh) ws = await fh.createWritable();
     const info = await demux(S.file, {
@@ -965,7 +1007,7 @@ async function exportVideo() {
               if (firstTs == null) firstTs = f.timestamp;
               const t = (f.timestamp - firstTs) / 1e6; lastT = t;
               const dt = (f.duration || fd) / 1e6, o0 = mapT(M, t), o1 = mapT(M, t + dt) * 1e6;
-              render(octx, f, W, H, t, { rot, tout: o0 });
+              render(octx, f, W, H, t, { rot, tout: o0, lines: LN });
               // Đoạn được làm chậm: lặp lại khung hình để video xuất vẫn đều khung/giây.
               while (nextOut < o1 - 1) {
                 const nf = new VideoFrame(oc, { timestamp: Math.round(nextOut), duration: Math.round(fd) });
@@ -982,8 +1024,8 @@ async function exportVideo() {
         if (id === aId) { mux.addAudioChunkRaw(s.data, 'key', us, du, aFirst ? { decoderConfig: aCfg } : undefined); aFirst = false; return }
         dec.decode(new EncodedVideoChunk({ type: s.is_sync ? 'key' : 'delta', timestamp: us, duration: du, data: s.data }));
         while ((dec.decodeQueueSize > 10 || enc.encodeQueueSize > 10) && !fail && !sig.stop) await waitDeq(dec, enc);
-        if (n % 15 === 0) {
-          const p = S.dur ? Math.min(1, lastT / S.dur) : 0, el = (performance.now() - t0) / 1000;
+        if (performance.now() - lastPg > 400) {
+          lastPg = performance.now(); const p = S.dur ? Math.min(1, lastT / S.dur) : 0, el = (performance.now() - t0) / 1000;
           pg(`Đang xuất… ${Math.round(p * 100)}%${p > .02 ? ` · nhanh gấp ${(lastT / el).toFixed(1)}× · còn ~${fmtLeft(el / p - el)}` : ''}`, p);
         }
       },

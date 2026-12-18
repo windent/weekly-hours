@@ -12,7 +12,7 @@
 <body>
 <header>
   <a class="back" href="../">← Weekly</a>
-  <h1>🎬 Dịch video Trung → Việt <span class="ver">v3.1</span></h1>
+  <h1>🎬 Dịch video Trung → Việt <span class="ver">v3.2</span></h1>
   <span class="save" id="savest"></span>
 </header>
 
@@ -73,9 +73,10 @@
         <div class="hint">Lấy miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Key chỉ lưu trên máy này.</div>
         <details>
           <summary>Tuỳ chỉnh cách dịch</summary>
-          <label>Model
-            <input type="text" id="model" placeholder="gemini-2.5-flash">
+          <label>Model (để "auto" cho công cụ tự chọn bản Flash mới nhất)
+            <input type="text" id="model" placeholder="auto">
           </label>
+          <div class="hint" id="modelUsed"></div>
           <label>Phong cách dịch
             <textarea id="style" rows="3"></textarea>
           </label>
@@ -261,6 +262,6 @@
   </div>
 </main>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
