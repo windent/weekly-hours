@@ -26,6 +26,14 @@ pre,.scroll{overflow-x:auto}
 .pribtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:15px;white-space:nowrap}.pribtn:hover{border-color:var(--ink)}.pribtn .chev{color:var(--mute);margin-left:2px}
 #pripop{position:fixed;z-index:80;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:4px}#pripop button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;text-align:left;color:inherit}#pripop button:hover,#pripop button:focus-visible{background:var(--bg);outline:none}
 .wk.wkoff{visibility:hidden}
+.modal>div:has(.rp){max-width:880px}
+.rp h3{font-size:16px;margin:20px 0 8px}.rp h4{font-size:15px;margin:14px 0 4px}
+.rpkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:14px 0}.rpkpi div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.rpkpi s{display:block;text-decoration:none;font-size:12px;color:var(--mute)}.rpkpi b{font-size:20px}
+.rplist{margin:0;padding-left:20px}.rplist li{margin:5px 0;line-height:1.45}
+.rprow{display:grid;grid-template-columns:minmax(90px,170px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:4px 0}.rprow .n{white-space:nowrap}
+.rpbar{display:block;height:8px;background:color-mix(in srgb,var(--line) 70%,transparent);border-radius:5px;overflow:hidden}.rpbar b{display:block;height:100%;background:var(--ink);opacity:.75}
+.rptab{width:100%;border-collapse:collapse;font-size:14px}.rptab th,.rptab td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}.rptab .n{text-align:right;white-space:nowrap}
+#rpbar{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:56;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:14px;white-space:nowrap}
 #updbar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px;white-space:nowrap}#updbar .btn{min-height:34px}
 #savepill{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:20px;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.18);background:var(--ink);color:var(--bg);transition:opacity .25s;white-space:nowrap}
 #savepill.ok{background:light-dark(#1e7a4a,#2f9e62);color:#fff}#savepill.err{background:var(--brick);color:#fff}#savepill.fade{opacity:0}
@@ -112,8 +120,8 @@ nav.tabs button.on{color:var(--ink);border-color:var(--brick)}
 main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 @media(max-width:700px){nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:var(--panel);border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;z-index:20;padding-bottom:env(safe-area-inset-bottom)}nav.tabs button{padding:0 8px;font-size:14px;border-bottom:0;border-top:3px solid transparent}nav.tabs button.on{border-top-color:var(--brick)}body{padding-bottom:140px}}
 </style>
-<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.22</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
-<div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span class="row" style="gap:8px;min-width:0;flex-wrap:nowrap"><span class="xcd" id="xcd" hidden></span><span id="sync">Đang kết nối…</span></span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Dịch video Trung → Việt</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" data-act="xmasmenu">🎄 Giao diện Giáng sinh</button><button class="btn sm" data-act="bkmenu">🗂 Khôi phục dữ liệu</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
+<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.23</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
+<div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span class="row" style="gap:8px;min-width:0;flex-wrap:nowrap"><span class="xcd" id="xcd" hidden></span><span id="sync">Đang kết nối…</span></span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Dịch video Trung → Việt</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" data-act="xmasmenu">🎄 Giao diện Giáng sinh</button><button class="btn sm" data-act="rpmenu">📊 Báo cáo tháng</button><button class="btn sm" data-act="bkmenu">🗂 Khôi phục dữ liệu</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
 <nav class="tabs" id="tabs"><button data-act="tab" data-v="today">Hôm nay</button><button data-act="tab" data-v="plan">Kế hoạch</button><button data-act="tab" data-v="log">Nhật ký</button><button data-act="tab" data-v="review">Review</button><button data-act="tab" data-v="stats">Thống kê</button></nav></header>
 <style>
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -141,7 +149,7 @@ main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 .empty{text-align:center;padding:40px 18px}.empty p{max-width:520px;margin:8px auto 18px}
 @media(max-width:600px){.sum{grid-template-columns:1fr}}
 </style>
-<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.22</b> · cập nhật 20/12/2026</footer>
+<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.23</b> · cập nhật 21/12/2026</footer>
 <style>
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:2px solid var(--ink)}
 td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -654,6 +662,136 @@ async function loadAll(){await null;let arr=[];if(S.mode!=='db'){try{for(let i=0
  else{try{const sn=await idRange('w-');arr=sn.docs.filter(d=>d.id.startsWith('w-')).map(d=>dec(clone(d.data())))}catch{}}
  S.all=arr;if(S.view==='stats')render()}
 function updBar(){if(document.getElementById('updbar'))return;const d=document.createElement('div');d.id='updbar';d.innerHTML='Có bản cập nhật mới <button class="btn pri" type="button">Tải lại</button>';d.querySelector('button').onclick=()=>{try{flushAll()}catch{}location.reload()};document.body.appendChild(d)}
+// ---------- báo cáo tháng ----------
+const prevMonth=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return ymd(d).slice(0,7)};
+const mLabel=m=>`tháng ${+m.slice(5)}/${m.slice(0,4)}`;
+const dStr=x=>x==null||x===''?'':typeof x==='number'?ymd(new Date(x)):String(x).slice(0,10);
+const WDN=['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ nhật'];
+const pctS=x=>Math.round(x*100)+'%';
+async function buildReport(M){
+ const [y,mo]=M.split('-').map(Number),first=`${M}-01`,last=ymd(new Date(y,mo,0)),nDays=+last.slice(8),td=today();
+ const upto=M<td.slice(0,7)?nDays:M===td.slice(0,7)?+td.slice(8):0;
+ const mons=[];for(let d=monday(parse(first));d<=last;d=addD(d,7))mons.push(d);
+ const weeks=(await Promise.all(mons.map(s=>s===S.week&&S.wk?Promise.resolve(S.wk):getWeek(s)))).filter(Boolean);
+ const pm=addM(M,-1),[mo1,mo0]=await Promise.all([M===S.month&&S.mo?Promise.resolve(S.mo):getDoc(moKey(M)),getDoc(moKey(pm))]);
+ // ----- thời gian -----
+ const logs=[];weeks.forEach(w=>(w.logs||[]).forEach(l=>{if((l.date||'').startsWith(M)){const t=tById(w,l.taskId);logs.push({...l,min:+l.min||0,name:t?t.name:'(việc đã xoá)',group:(t&&t.group)||'Khác'})}}));
+ const tot=logs.reduce((a,l)=>a+l.min,0),byGroup={},byDay={},byHour=Array(24).fill(0),byWd=Array(7).fill(0),wdCnt=Array(7).fill(0);
+ logs.forEach(l=>{byGroup[l.group]=(byGroup[l.group]||0)+l.min;byDay[l.date]=(byDay[l.date]||0)+l.min;if(l.start)byHour[+l.start.slice(0,2)]+=l.min});
+ for(let i=1;i<=upto;i++){const d=`${M}-${pad(i)}`,wd=(parse(d).getDay()+6)%7;wdCnt[wd]++;byWd[wd]+=byDay[d]||0}
+ const zero=[];for(let i=1;i<=upto;i++){const d=`${M}-${pad(i)}`;if(!byDay[d])zero.push(d)}
+ const ovl=logs.filter(l=>l.ovl),reasons={};ovl.forEach(l=>{const r=l.reason||'Khác';reasons[r]=(reasons[r]||0)+1});
+ const kw=weeks.filter(w=>w.start>=first&&w.start<=last&&w.start<=td);
+ const wk=kw.map(w=>({start:w.start,score:score(w),plan:w.tasks.reduce((a,t)=>a+(+t.kpi||0)*60,0),act:(w.logs||[]).reduce((a,l)=>a+(+l.min||0),0),closed:!!w.closed,done:w.start<monday(new Date())}));
+ const tk={};kw.forEach(w=>w.tasks.forEach(t=>{const k=t.name.trim()||'(không tên)',o=tk[k]=tk[k]||{name:k,group:t.group||'',type:t.type,plan:0,act:0,weeks:0,mustOpen:0};o.plan+=(+t.kpi||0)*60;o.act+=act(w,t);o.weeks++;if(t.type==='must'&&!(+t.kpi>0)&&!t.done&&w.start<monday(new Date()))o.mustOpen++}));
+ const tasks=Object.values(tk).map(t=>({...t,p:t.plan>0?t.act/t.plan:null})).sort((a,b)=>b.act-a.act);
+ const reviews=kw.map(w=>({start:w.start,...(w.review||{})})).filter(r=>(r.good||r.bad||r.next||'').trim());
+ // ----- thu chi -----
+ const E=(mo1&&mo1.entries)||[],E0=(mo0&&mo0.entries)||[],V=e=>+e.vnd||0;
+ const sumT=(L,t,f)=>L.filter(e=>e.type===t&&(!f||f(e))).reduce((a,e)=>a+V(e),0),kd=e=>e.scope==='kd';
+ const money={inc:sumT(E,'in'),out:sumT(E,'out'),inc0:sumT(E0,'in'),out0:sumT(E0,'out'),bizIn:sumT(E,'in',kd),bizOut:sumT(E,'out',kd),n:E.length};
+ const cat=(L)=>{const o={};L.filter(e=>e.type==='out').forEach(e=>{const c=e.cat||'Khác';o[c]=(o[c]||0)+V(e)});return o};
+ const c1=cat(E),c0=cat(E0),bud=(moneyCfg().budget)||{};
+ money.cats=Object.entries(c1).map(([c,v])=>({c,v,v0:c0[c]||0,b:+bud[c]||0})).sort((a,b)=>b.v-a.v);
+ money.top=E.filter(e=>e.type==='out').sort((a,b)=>V(b)-V(a)).slice(0,5).map(e=>({d:e.date,c:e.cat,v:V(e),note:e.note||''}));
+ // ----- việc cần làm -----
+ const I=(S.todos&&S.todos.items)||[];
+ const todo={done:I.filter(i=>i.done&&dStr(i.doneAt).startsWith(M)),created:I.filter(i=>dStr(i.ts).startsWith(M)).length,overdue:I.filter(i=>!i.done&&i.due&&i.due<td).sort((a,b)=>a.due.localeCompare(b.due))};
+ // ----- nhận xét & cần sửa (tự tính) -----
+ const good=[],fix=[],plan=wk.reduce((a,w)=>a+w.plan,0),actW=wk.reduce((a,w)=>a+w.act,0);
+ const avg=wk.length?Math.round(wk.reduce((a,w)=>a+w.score,0)/wk.length):null;
+ if(avg!=null){if(avg>=90)good.push(`Điểm tuần trung bình <b>${avg}/100</b> — giữ nhịp rất tốt.`);else if(avg>=80)good.push(`Điểm tuần trung bình <b>${avg}/100</b> — đạt, còn dư địa để lên 90.`);else fix.push(`Điểm tuần trung bình chỉ <b>${avg}/100</b>: kế hoạch đang đặt cao hơn sức làm thực tế. Tuần tới thử giảm tổng mục tiêu xuống khoảng <b>${fm(actW/Math.max(1,wk.length))}</b>/tuần (đúng mức bạn đã làm được), đạt đều rồi mới tăng dần.`)}
+ if(plan>0){const r=actW/plan;(r>=.9?good:fix).push(r>=.9?`Làm được ${pctS(r)} tổng giờ kế hoạch (${fm(actW)} / ${fm(plan)}).`:`Chỉ làm được ${pctS(r)} tổng giờ kế hoạch (${fm(actW)} / ${fm(plan)}) — thiếu ${fm(plan-actW)}.`)}
+ const low=tasks.filter(t=>t.p!=null&&t.p<.7&&t.plan>=120).sort((a,b)=>a.p-b.p).slice(0,4);
+ low.forEach(t=>fix.push(`«${esc(t.name)}» chỉ đạt <b>${pctS(t.p)}</b> (${fm(t.act)} / ${fm(t.plan)}). Hoặc hạ mục tiêu xuống khoảng ${fm(t.act/Math.max(1,t.weeks))}/tuần, hoặc giữ một ca cố định cho việc này trong lịch tuần.`));
+ tasks.filter(t=>t.p!=null&&t.p>=1.3&&t.plan>=120).slice(0,3).forEach(t=>good.push(`«${esc(t.name)}» vượt mục tiêu (${pctS(t.p)}). Nếu đây là việc ưu tiên, nâng KPI tuần tới cho sát thực tế; nếu không, đang lấy giờ của việc khác.`));
+ tasks.filter(t=>t.mustOpen).forEach(t=>fix.push(`Việc phải làm «${esc(t.name)}» chưa tick xong ở ${t.mustOpen} tuần đã qua.`));
+ if(upto&&zero.length>=Math.max(3,Math.round(upto*.2)))fix.push(`Có <b>${zero.length}/${upto} ngày</b> không ghi giờ nào${zero.length<=8?': '+zero.map(d=>dm(d)).join(', '):''}. Nếu là ngày nghỉ thì ổn; nếu là ngày làm mà quên bấm giờ, số liệu đang thấp hơn thực tế — bật nhắc hoặc ghi bù trong Nhật ký.`);
+ else if(upto&&tot)good.push(`Ghi giờ đều: chỉ ${zero.length} ngày trống trong ${upto} ngày.`);
+ if(ovl.length>=3){const top=Object.entries(reasons).sort((a,b)=>b[1]-a[1]);fix.push(`<b>${ovl.length} lần</b> làm việc khác trong giờ bận cố định (hay gặp nhất: ${top.slice(0,2).map(([r,n])=>esc(r)+' ×'+n).join(', ')}). Lịch cố định có thể chưa sát thực tế — sửa lại ca bận, hoặc dời việc đó ra ngoài giờ bận.`)}
+ if(tot){const hb=byHour.indexOf(Math.max(...byHour)),hs=byHour.reduce((a,v,h)=>v?[...a,h]:a,[]);const top3=byHour.map((v,h)=>[v,h]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(x=>x[0]);
+  good.push(`Khung giờ làm được nhiều nhất: <b>${top3.map(([,h])=>`${h}h–${h+1}h`).join(', ')}</b>. Xếp việc quan trọng nhất vào các khung này.`);void hb;void hs}
+ const wdAvg=byWd.map((v,i)=>wdCnt[i]?v/wdCnt[i]:null),valid=wdAvg.map((v,i)=>[v,i]).filter(x=>x[0]!=null);
+ if(valid.length>=5&&tot){const lo=valid.reduce((a,b)=>b[0]<a[0]?b:a),hi=valid.reduce((a,b)=>b[0]>a[0]?b:a);if(hi[0]>0&&lo[0]<hi[0]*.4)fix.push(`${WDN[lo[1]]} trung bình chỉ ${fm(lo[0])}/ngày (so với ${fm(hi[0])} của ${WDN[hi[1]]}). Xem lại lịch ${WDN[lo[1]]} có bị kín hoặc hay bị bỏ không.`)}
+ const unclosed=wk.filter(w=>w.done&&!w.closed);if(unclosed.length)fix.push(`${unclosed.length} tuần chưa chốt / chưa review (${unclosed.map(w=>dm(w.start)).join(', ')}). Review cuối tuần giúp tháng sau lập kế hoạch sát hơn.`);
+ if(!money.n)fix.push('Chưa ghi khoản thu chi nào trong tháng — báo cáo tiền sẽ trống.');
+ else{if(money.out>money.inc&&money.inc>0)fix.push(`Chi (<b>${fV(money.out)}</b>) vượt thu (${fV(money.inc)}) <b>${fV(money.out-money.inc)}</b>.`);else if(money.inc>0)good.push(`Thu − chi: <b>${fV(money.inc-money.out)}</b> (giữ lại ${pctS((money.inc-money.out)/money.inc)} thu nhập).`);
+  if(money.out0>0){const r=money.out/money.out0-1;if(r>.2)fix.push(`Tổng chi tăng <b>${pctS(r)}</b> so với ${mLabel(pm)} (${fV(money.out0)} → ${fV(money.out)}).`);else if(r<-.1)good.push(`Tổng chi giảm ${pctS(-r)} so với ${mLabel(pm)}.`)}
+  money.cats.filter(c=>c.b&&c.v>c.b).forEach(c=>fix.push(`Mục «${esc(c.c)}» vượt ngân sách: ${fV(c.v)} / ${fV(c.b)} (vượt ${fV(c.v-c.b)}).`));
+  money.cats.filter(c=>c.v0>0&&c.v>c.v0*1.3&&c.v-c.v0>=500000).slice(0,3).forEach(c=>fix.push(`Chi «${esc(c.c)}» tăng ${pctS(c.v/c.v0-1)} (${fV(c.v0)} → ${fV(c.v)}).`));
+  if(money.bizIn||money.bizOut){const p=money.bizIn-money.bizOut;(p>=0?good:fix).push(`Kinh doanh: thu ${fV(money.bizIn)}, chi ${fV(money.bizOut)} → ${p>=0?'lãi':'lỗ'} <b>${fV(Math.abs(p))}</b>.`)}}
+ if(todo.overdue.length)fix.push(`<b>${todo.overdue.length} việc cần làm đã quá hạn</b>: ${todo.overdue.slice(0,4).map(i=>`${esc(i.text)} (${dm(i.due)})`).join('; ')}${todo.overdue.length>4?'…':''}. Làm ngay, dời hạn, hoặc xoá nếu không còn cần.`);
+ if(todo.done.length)good.push(`Hoàn thành ${todo.done.length} việc trong danh sách Việc cần làm.`);
+ return {M,first,last,upto,weeks:wk,tot,byGroup,byHour,zero,ovl:ovl.length,tasks,reviews,money,todo,good,fix,avg,plan,actW};
+}
+const RPK=m=>'rp-'+m;
+function rpHtml(R,ai){
+ const bar=(v,m)=>`<i class="rpbar"><b style="width:${m?Math.round(v/m*100):0}%"></b></i>`;
+ const gm=Math.max(1,...Object.values(R.byGroup));
+ const sel=`<select id="rp-m" aria-label="Chọn tháng" style="width:auto;min-height:34px">${Array.from({length:13},(_,i)=>addM(today().slice(0,7),-i)).map(m=>`<option value="${m}"${m===R.M?' selected':''}>${mLabel(m)}${m===today().slice(0,7)?' (đang chạy)':''}</option>`).join('')}</select>`;
+ const t=R.tasks.slice(0,12);
+ return `<div class="rp"><div class="row" style="justify-content:space-between"><h2 style="margin:0">📊 Báo cáo ${mLabel(R.M)}</h2><span class="row">${sel}<button class="btn sm" data-act="rpclose">Đóng</button></span></div>
+ ${R.upto&&R.upto<+R.last.slice(8)?`<p class="small mute">Tháng đang chạy — số liệu tính đến hôm nay (${R.upto}/${+R.last.slice(8)} ngày).</p>`:''}
+ <div class="rpkpi"><div><s>Tổng giờ ghi</s><b>${fm(R.tot)}</b></div><div><s>Điểm tuần TB</s><b>${R.avg??'—'}</b></div><div><s>Thu</s><b>${fS(R.money.inc)}</b></div><div><s>Chi</s><b>${fS(R.money.out)}</b></div><div><s>Việc xong</s><b>${R.todo.done.length}</b></div></div>
+ <h3>🛠 Những thứ cần sửa</h3>${R.fix.length?`<ol class="rplist">${R.fix.map(x=>`<li>${x}</li>`).join('')}</ol>`:'<p class="mute">Không có gì đáng lo trong tháng này 🎉</p>'}
+ <h3>✅ Điểm tốt</h3>${R.good.length?`<ul class="rplist">${R.good.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="mute">Chưa đủ dữ liệu.</p>'}
+ <h3>✨ Nhận xét chi tiết (AI)</h3><div id="rp-ai">${ai?rpMd(ai.text)+`<p class="small mute">Viết bởi ${esc(ai.model||'Gemini')} · ${new Date(ai.at).toLocaleString('vi-VN')}</p>`:'<p class="small mute">Gemini đọc số liệu ở báo cáo này và viết nhận xét chi tiết kèm kế hoạch sửa cho tháng sau.</p>'}
+ <button class="btn sm${ai?'':' pri'}" data-act="rpai">${ai?'Viết lại nhận xét':'✨ Nhờ AI nhận xét chi tiết'}</button></div>
+ <h3>⏱ Thời gian theo từng việc</h3>${t.length?`<div class="scroll"><table class="rptab"><tr><th>Việc</th><th class="n">Đã làm</th><th class="n">Kế hoạch</th><th class="n">Đạt</th></tr>${t.map(x=>`<tr><td>${esc(x.name)}${x.type==='must'?' <span class="small mute">(phải làm)</span>':''}</td><td class="n">${fm(x.act)}</td><td class="n">${x.plan?fm(x.plan):'—'}</td><td class="n ${x.p!=null&&x.p<.7?'st-low':''}">${x.p!=null?pctS(x.p):'—'}</td></tr>`).join('')}</table></div>`:'<p class="mute">Chưa có tuần nào trong tháng.</p>'}
+ ${Object.keys(R.byGroup).length?`<h3>Theo nhóm</h3>${Object.entries(R.byGroup).sort((a,b)=>b[1]-a[1]).map(([g,v])=>`<div class="rprow"><span>${esc(g)}</span>${bar(v,gm)}<span class="n">${fm(v)}</span></div>`).join('')}`:''}
+ ${R.weeks.length?`<h3>Từng tuần</h3>${R.weeks.map(w=>`<div class="rprow"><span>Tuần ${dm(w.start)}</span>${bar(w.act,Math.max(w.plan,w.act,1))}<span class="n">${fm(w.act)} / ${fm(w.plan)} · ${w.score}đ</span></div>`).join('')}`:''}
+ <h3>💰 Thu chi</h3>${R.money.n?`<p class="small">Thu <b>${fV(R.money.inc)}</b> · Chi <b>${fV(R.money.out)}</b> · Còn lại <b>${fV(R.money.inc-R.money.out)}</b>${R.money.out0?` · Tháng trước chi ${fV(R.money.out0)}`:''}</p>
+ ${R.money.cats.slice(0,8).map(c=>`<div class="rprow"><span>${esc(c.c)}</span>${bar(c.v,R.money.cats[0].v)}<span class="n">${fS(c.v)}${c.b?` / ${fS(c.b)}`:''}${c.v0?` <span class="small mute">(trước ${fS(c.v0)})</span>`:''}</span></div>`).join('')}
+ ${R.money.top.length?`<p class="small mute" style="margin-bottom:4px">Khoản chi lớn nhất:</p><ul class="rplist small">${R.money.top.map(e=>`<li>${dm(e.d)} · ${esc(e.c)} · <b>${fV(e.v)}</b>${e.note?' — '+esc(e.note):''}</li>`).join('')}</ul>`:''}`:'<p class="mute">Chưa ghi khoản nào.</p>'}
+ ${R.reviews.length?`<h3>📝 Review bạn đã viết</h3>${R.reviews.map(r=>`<div class="small" style="margin-bottom:8px"><b>Tuần ${dm(r.start)}</b>${r.good?`<br>👍 ${esc(r.good)}`:''}${r.bad?`<br>👎 ${esc(r.bad)}`:''}${r.next?`<br>➡ ${esc(r.next)}`:''}</div>`).join('')}`:''}
+ <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn sm" data-act="rpcopy">Copy báo cáo</button><button class="btn sm pri" data-act="rpclose">Đóng</button></div></div>`;
+}
+function rpMd(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split(/\n{2,}/).map(p=>{const ls=p.split('\n');
+ if(ls.every(l=>/^\s*([-*•]|\d+[.)])\s+/.test(l)))return `<ul class="rplist">${ls.map(l=>`<li>${l.replace(/^\s*([-*•]|\d+[.)])\s+/,'')}</li>`).join('')}</ul>`;
+ return ls.map(l=>/^#{1,4}\s/.test(l)?`<h4>${l.replace(/^#+\s/,'')}</h4>`:/^\s*([-*•]|\d+[.)])\s+/.test(l)?`<div style="padding-left:14px">• ${l.replace(/^\s*([-*•]|\d+[.)])\s+/,'')}</div>`:`<p style="margin:6px 0">${l}</p>`).join('')}).join('')}
+async function rpModal(M){M=M||prevMonth();modal(`<div class="rp"><h2 style="margin-top:0">📊 Báo cáo ${mLabel(M)}</h2><p class="mute">Đang tổng hợp số liệu…</p></div>`);
+ let R;try{R=await buildReport(M)}catch(e){modal(`<h2 style="margin-top:0">Báo cáo ${mLabel(M)}</h2><p>Không tổng hợp được: ${esc(e.message)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="rpclose">Đóng</button></div>`);return}
+ S.rp=R;const saved=await getDoc(RPK(M)).catch(()=>null);if(S.rp!==R)return;
+ modal(rpHtml(R,saved&&saved.ai));$('#rp-m')?.addEventListener('change',e=>rpModal(e.target.value));
+ if(M===prevMonth()&&S.meta.rpSeen!==M){S.meta.rpSeen=M;saveMeta();$('#rpbar')?.remove()}}
+function rpText(R){const strip=h=>String(h).replace(/<[^>]+>/g,'');return [`BÁO CÁO ${mLabel(R.M).toUpperCase()}`,`Tổng giờ: ${fm(R.tot)} · Điểm tuần TB: ${R.avg??'—'} · Thu ${fV(R.money.inc)} · Chi ${fV(R.money.out)}`,'','CẦN SỬA:',...R.fix.map((x,i)=>`${i+1}. ${strip(x)}`),'','ĐIỂM TỐT:',...R.good.map(x=>'- '+strip(x)),'','THEO VIỆC:',...R.tasks.slice(0,12).map(t=>`- ${t.name}: ${fm(t.act)}${t.plan?` / ${fm(t.plan)} (${pctS(t.p)})`:''}`)].join('\n')}
+// Gemini: dùng chung key đã lưu ở công cụ dịch video (cùng trình duyệt), tự chọn model Flash mới nhất, model nghẽn thì đổi model khác.
+async function rpAI(){const R=S.rp;if(!R)return;let st={};try{st=JSON.parse(localStorage.getItem('nm:set:v1')||'{}')||{}}catch{}
+ let key=st.key;if(!key){key=(window.prompt('Dán Gemini API key (lấy miễn phí ở aistudio.google.com/apikey). Key chỉ lưu trên trình duyệt này:')||'').trim();if(!key)return;st.key=key;try{localStorage.setItem('nm:set:v1',JSON.stringify(st))}catch{}}
+ const box=$('#rp-ai');if(box)box.innerHTML='<p class="mute">Gemini đang đọc số liệu và viết nhận xét… (khoảng 20–60 giây)</p>';
+ const G='https://generativelanguage.googleapis.com/v1beta',H={'x-goog-api-key':key};
+ const data={thang:mLabel(R.M),so_ngay_tinh:R.upto,tong_gio:fm(R.tot),diem_tuan_tb:R.avg,ke_hoach_gio:fm(R.plan),da_lam_gio:fm(R.actW),
+  tung_tuan:R.weeks.map(w=>({tuan:dm(w.start),diem:w.score,lam:fm(w.act),ke_hoach:fm(w.plan),da_chot:w.closed})),
+  tung_viec:R.tasks.slice(0,20).map(t=>({viec:t.name,loai:t.type==='must'?'phải làm':'nên làm',nhom:t.group,lam:fm(t.act),ke_hoach:t.plan?fm(t.plan):null,dat:t.p!=null?pctS(t.p):null})),
+  theo_nhom:Object.fromEntries(Object.entries(R.byGroup).map(([g,v])=>[g,fm(v)])),gio_lam_nhieu_nhat:R.byHour.map((v,h)=>[h,v]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([h,v])=>`${h}h: ${fm(v)}`),
+  ngay_khong_ghi_gio:R.zero.length,lan_lam_trong_gio_ban:R.ovl,
+  thu_chi:{thu:fV(R.money.inc),chi:fV(R.money.out),thang_truoc_chi:fV(R.money.out0),kinh_doanh_thu:fV(R.money.bizIn),kinh_doanh_chi:fV(R.money.bizOut),theo_muc:R.money.cats.slice(0,10).map(c=>({muc:c.c,chi:fV(c.v),ngan_sach:c.b?fV(c.b):null,thang_truoc:fV(c.v0)})),chi_lon_nhat:R.money.top.map(e=>`${e.c}: ${fV(e.v)}${e.note?' ('+e.note+')':''}`)},
+  viec_can_lam:{xong:R.todo.done.length,qua_han:R.todo.overdue.map(i=>`${i.text} (hạn ${i.due})`).slice(0,10)},
+  review_cua_toi:R.reviews.map(r=>({tuan:dm(r.start),tot:r.good,chua_tot:r.bad,tuan_sau:r.next})),
+  app_tu_nhan_xet:{can_sua:R.fix.map(x=>x.replace(/<[^>]+>/g,'')),diem_tot:R.good.map(x=>x.replace(/<[^>]+>/g,''))}};
+ const prompt=`Bạn là một coach năng suất và tài chính cá nhân, nói chuyện thẳng thắn, cụ thể, tiếng Việt tự nhiên. Đây là số liệu ${mLabel(R.M)} từ app quản lý thời gian và thu chi của tôi (tôi làm kinh doanh online / dropshipping, làm content, đang tự học). Hãy viết BÁO CÁO NHẬN XÉT gồm:
+## Tổng quan — 3–4 câu đánh giá tháng này.
+## Điều làm tốt — gạch đầu dòng, dẫn số liệu.
+## Vấn đề chính — gạch đầu dòng, giải thích nguyên nhân có thể từ số liệu (không bịa thêm dữ kiện).
+## Cần sửa trong tháng tới — danh sách hành động CỤ THỂ, có con số (ví dụ: giảm KPI việc X xuống Yh/tuần, đặt ca cố định Z giờ…), xếp theo mức ưu tiên.
+## Thu chi — nhận xét và 2–3 việc nên làm.
+Ngắn gọn, mỗi ý 1–2 câu, không lặp lại số liệu thô dài dòng. Dữ liệu (JSON):\n${JSON.stringify(data)}`;
+ try{const L=await fetch(`${G}/models?pageSize=1000`,{headers:H}).then(r=>r.json());if(L.error)throw new Error(/API key/i.test(L.error.message)?'API key không đúng':L.error.message);
+  const ms=(L.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')),ver=n=>{const v=n.match(/^gemini-(\d+)(?:\.(\d+))?/);return v?+v[1]+(+v[2]||0)/100:0},by=re=>ms.filter(n=>re.test(n)).sort((a,b)=>ver(b)-ver(a));
+  const cand=[...new Set([...by(/^gemini-\d+(\.\d+)?-flash$/),...ms.filter(n=>n==='gemini-flash-latest'),...by(/^gemini-\d+(\.\d+)?-pro$/),...by(/^gemini-\d+(\.\d+)?-flash-lite$/)])];
+  if(!cand.length)throw new Error('Key này không có model Gemini nào dùng được');let out=null,used='',last='';
+  for(const m of cand.slice(0,6)){const r=await fetch(`${G}/models/${m}:generateContent`,{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:.5}})});
+   const j=await r.json().catch(()=>null);if(r.ok){out=(j?.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').trim();used=m;if(out)break}else last=j?.error?.message||('HTTP '+r.status);if(r.status===400&&/API key/i.test(last))break}
+  if(!out)throw new Error(last||'Gemini không trả lời');
+  const ai={text:out,model:used,at:Date.now()};const prev=(await getDoc(RPK(R.M)))||{};save(RPK(R.M),{...prev,month:R.M,ai});
+  if(S.rp===R&&$('#rp-ai'))$('#rp-ai').innerHTML=rpMd(out)+`<p class="small mute">Viết bởi ${esc(used)} · vừa xong</p><button class="btn sm" data-act="rpai">Viết lại nhận xét</button>`;
+ }catch(e){if($('#rp-ai'))$('#rp-ai').innerHTML=`<p class="st-low">Không lấy được nhận xét AI: ${esc(e.message)}</p><button class="btn sm" data-act="rpai">Thử lại</button>`}}
+// Đầu tháng: báo "Báo cáo tháng trước đã sẵn sàng" (trên app + thông báo hệ thống nếu đã cho phép)
+function rpNotify(){const M=prevMonth();if(S.meta.rpSeen===M||$('#rpbar'))return;if(!S.meta.rpStart){S.meta.rpStart=today().slice(0,7);saveMeta()}if(S.meta.rpStart>M)return;
+ const d=document.createElement('div');d.id='rpbar';d.innerHTML=`📊 Báo cáo ${mLabel(M)} đã sẵn sàng <button class="btn pri sm" type="button">Xem</button><button class="btn sm" type="button" aria-label="Để sau">✕</button>`;
+ const [v,x]=d.querySelectorAll('button');v.onclick=()=>{d.remove();rpModal(M)};x.onclick=()=>d.remove();document.body.appendChild(d);
+ try{const k='wh:rpn:'+M;if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&!localStorage.getItem(k)){localStorage.setItem(k,'1');const n=new Notification(`Báo cáo ${mLabel(M)} đã sẵn sàng`,{body:'Mở Weekly để xem tổng kết tháng, nhận xét và những thứ cần sửa.',icon:'icon-192.png',tag:'rp-'+M});n.onclick=()=>{window.focus();rpModal(M);d.remove()}}}catch{}}
+function rpTick(){if(S.mode==='db'&&!S.metaReady)return setTimeout(rpTick,3000);if(!S.mode)return setTimeout(rpTick,3000);rpNotify()}
 // ---------- timer ----------
 const POMO={25:5,50:10};
 function work(ms){const p=+S.meta.pomo||0;if(!p)return {w:ms,ph:'Đang làm'};const c=(p+POMO[p])*60000,n=Math.floor(ms/c),r=ms%c;return {w:n*p*60000+Math.min(r,p*60000),ph:r<p*60000?`Làm việc · phiên ${n+1}`:'Nghỉ giải lao',left:r<p*60000?p*60000-r:c-r}}
@@ -778,6 +916,10 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#pripop,[data-
  if(a==='dsave'){const z=S.dayEdit;setDayOv(today(),clone(z.slots),$('#dnote').value.trim());closeModal();render();toast('Đã lưu lịch riêng cho hôm nay');return}
  if(a==='dreset'){if(S.meta.dayOv)delete S.meta.dayOv[today()];saveMeta();const f=freeFor(today(),todaySlots());if(f!=null&&S.wk&&isCur()){S.wk.quota[(parse(today()).getDay()+6)%7]=Math.round(f*100)/100;saveW()}closeModal();render();toast('Đã trở về lịch cố định');return}
  if(a==='slotcont'){const t=S.meta.timer;if(t){t.ovl=true;t.reason='Làm quá sang giờ bận';saveMeta()}closeModal();return}
+ if(a==='rpmenu'){const pp=$('#wmenuPop');if(pp)pp.hidden=true;await rpModal();return}
+ if(a==='rpclose'){S.rp=null;closeModal();return}
+ if(a==='rpai'){await rpAI();return}
+ if(a==='rpcopy'){if(S.rp)navigator.clipboard.writeText(rpText(S.rp)).then(()=>toast('Đã copy báo cáo'),()=>toast('Không copy được'));return}
  if(a==='bkmenu'){const pp=$('#wmenuPop');if(pp)pp.hidden=true;await bkModal();return}
  if(a==='bkrestore'){const x=(S.bkList||[]).find(y=>y.id===b.dataset.id);if(!x)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Chắc chắn?';return}
   try{await col.doc(x.k).set(enc(x.v));toast('Đã khôi phục: '+bkName(x.k));setTimeout(()=>location.reload(),700)}catch(e){toast('Không khôi phục được ('+(e&&e.code||'lỗi')+')')}return}
@@ -920,6 +1062,7 @@ document.addEventListener('change',e=>{const el=e.target,a=el.dataset.act,w=S.wk
 document.addEventListener('keydown',e=>{if(!$('#pripop').hidden){if(e.key==='Escape'){$('#pripop').hidden=true;return}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...$('#pripop').querySelectorAll('button')],k=bs.indexOf(document.activeElement);bs[(k+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus();return}}if(e.key==='Enter'&&e.target.id==='mcat-new'){e.preventDefault();$('[data-act=mcatnew]')?.click();return}if(e.key==='Enter'&&e.target.id==='cat-new'){e.preventDefault();$('[data-act=catnew]')?.click();return}if(e.key==='Enter'&&e.target.id==='td-text'){e.preventDefault();$('[data-act=tdadd]')?.click();return}if(e.key==='Enter'&&(e.target.id==='mf-amt'||e.target.id==='mf-note')){e.preventDefault();$('[data-act=madd]')?.click();return}if(e.key==='Escape'){closeModal();$('#focus').hidden=true}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});$('#catm').addEventListener('click',e=>{if(e.target.id==='catm')$('#catm').hidden=true});
 render();
+setTimeout(rpTick,6000);
 if('serviceWorker' in navigator){navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.t==='wh-update')updBar()});navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!navigator.serviceWorker.controller)return;rl=true})}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker?.getRegistration().then(r=>r&&r.update())});
 }
