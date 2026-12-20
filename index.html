@@ -120,7 +120,7 @@ nav.tabs button.on{color:var(--ink);border-color:var(--brick)}
 main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 @media(max-width:700px){nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0;background:var(--panel);border-top:1px solid var(--line);border-bottom:0;justify-content:space-around;z-index:20;padding-bottom:env(safe-area-inset-bottom)}nav.tabs button{padding:0 8px;font-size:14px;border-bottom:0;border-top:3px solid transparent}nav.tabs button.on{border-top-color:var(--brick)}body{padding-bottom:140px}}
 </style>
-<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.24</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
+<header><div class="garland" aria-hidden="true"></div><div class="top"><div class="row" style="gap:16px"><h1><svg class="xhat" width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 21C6 9 13 3 22 5c3 .7 4.5 3.5 4.5 6.5-2.5-2-5-2.2-7-.8C16 13 14 17 13 21z" fill="#c41e3a"/><rect x="1" y="19" width="16" height="5.5" rx="2.75" fill="#fffaf0"/><circle cx="26.5" cy="12.5" r="3.2" fill="#fffaf0"/></svg>Weekly Hours <span class="ver" title="Phiên bản">v1.25</span></h1><div class="seg secs" id="secs" role="tablist" aria-label="Mục"><button data-act="sec" data-v="time">Thời gian</button><button data-act="sec" data-v="money">Tài chính</button><button data-act="sec" data-v="todo">Việc cần làm<span class="bdg" id="tdbadge" hidden></span></button></div></div><div class="wk"><button class="btn" data-act="prev" aria-label="Tuần trước">‹</button><b id="wklabel">—</b><button class="btn" data-act="next" aria-label="Tuần sau">›</button><button class="btn" data-act="thisweek" id="nowbtn">Tuần này</button></div></div>
 <div class="row" id="syncrow" style="justify-content:space-between;margin-top:6px"><span class="row" style="gap:8px;min-width:0;flex-wrap:nowrap"><span class="xcd" id="xcd" hidden></span><span id="sync">Đang kết nối…</span></span><span class="row" id="hdrbtns" style="gap:6px"><button class="btn sm bell" id="bell" data-act="bell" aria-label="Thông báo hạn việc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdg" id="bellcnt" hidden></span></button><span class="wmenu"><button class="btn sm" id="wmenuBtn" aria-label="Thêm" aria-expanded="false" aria-controls="wmenuPop">☰</button><div class="wmenu-pop" id="wmenuPop" hidden><a class="btn sm" href="editor/">🎬 Dịch video Trung → Việt</a><button class="btn sm" data-act="sndset">🔔 Âm thanh nhắc</button><button class="btn sm" data-act="xmasmenu">🎄 Giao diện Giáng sinh</button><button class="btn sm" data-act="rpmenu">📊 Báo cáo tháng</button><button class="btn sm" data-act="bkmenu">🗂 Khôi phục dữ liệu</button><button class="btn sm" id="logout" data-act="logout" hidden>Đăng xuất</button></div></span></span></div>
 <nav class="tabs" id="tabs"><button data-act="tab" data-v="today">Hôm nay</button><button data-act="tab" data-v="plan">Kế hoạch</button><button data-act="tab" data-v="log">Nhật ký</button><button data-act="tab" data-v="review">Review</button><button data-act="tab" data-v="stats">Thống kê</button></nav></header>
 <style>
@@ -149,7 +149,7 @@ main{max-width:1140px;margin:auto;padding:16px max(4vw,16px) 40px}
 .empty{text-align:center;padding:40px 18px}.empty p{max-width:520px;margin:8px auto 18px}
 @media(max-width:600px){.sum{grid-template-columns:1fr}}
 </style>
-<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.24</b> · cập nhật 21/12/2026</footer>
+<main id="app"><div class="panel empty"><p>Đang tải dữ liệu…</p></div></main><footer class="small mute" style="text-align:center;padding:4px 16px 24px;font-size:11px;opacity:.7">Weekly Hours · phiên bản <b>1.25</b> · cập nhật 21/12/2026</footer>
 <style>
 table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;padding:8px 6px;border-bottom:2px solid var(--ink)}
 td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -670,7 +670,7 @@ const WDN=['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ nh
 const pctS=x=>Math.round(x*100)+'%';
 async function buildReport(M){
  const [y,mo]=M.split('-').map(Number),first=`${M}-01`,last=ymd(new Date(y,mo,0)),nDays=+last.slice(8),td=today();
- const upto=M<td.slice(0,7)?nDays:M===td.slice(0,7)?+td.slice(8):0;
+ const upto=M<td.slice(0,7)?nDays:M===td.slice(0,7)?+td.slice(8):0,uptoD=M===td.slice(0,7)?upto-1:upto; // uptoD: không tính hôm nay (ngày chưa hết)
  const mons=[];for(let d=monday(parse(first));d<=last;d=addD(d,7))mons.push(d);
  const weeks=(await Promise.all(mons.map(s=>s===S.week&&S.wk?Promise.resolve(S.wk):getWeek(s)))).filter(Boolean);
  const pm=addM(M,-1),[mo1,mo0]=await Promise.all([M===S.month&&S.mo?Promise.resolve(S.mo):getDoc(moKey(M)),getDoc(moKey(pm))]);
@@ -679,9 +679,9 @@ async function buildReport(M){
  const tot=logs.reduce((a,l)=>a+l.min,0),byGroup={},byDay={},byHour=Array(24).fill(0),byWd=Array(7).fill(0),wdCnt=Array(7).fill(0);
  logs.forEach(l=>{byGroup[l.group]=(byGroup[l.group]||0)+l.min;byDay[l.date]=(byDay[l.date]||0)+l.min;if(l.start)byHour[+l.start.slice(0,2)]+=l.min});
  const began0=[...weeks.map(w=>w.start),...logs.map(l=>l.date)].filter(Boolean).sort()[0]||last,fd0=began0<first?1:+began0.slice(8);
- for(let i=fd0;i<=upto;i++){const d=`${M}-${pad(i)}`,wd=(parse(d).getDay()+6)%7;wdCnt[wd]++;byWd[wd]+=byDay[d]||0}
- const began=[...weeks.map(w=>w.start),...logs.map(l=>l.date)].filter(Boolean).sort()[0]||last,fromDay=began<first?1:+began.slice(8),span=Math.max(0,upto-fromDay+1);
- const zero=[];for(let i=fromDay;i<=upto;i++){const d=`${M}-${pad(i)}`;if(!byDay[d])zero.push(d)}
+ for(let i=fd0;i<=uptoD;i++){const d=`${M}-${pad(i)}`,wd=(parse(d).getDay()+6)%7;wdCnt[wd]++;byWd[wd]+=byDay[d]||0}
+ const began=[...weeks.map(w=>w.start),...logs.map(l=>l.date)].filter(Boolean).sort()[0]||last,fromDay=began<first?1:+began.slice(8),span=Math.max(0,uptoD-fromDay+1);
+ const zero=[];for(let i=fromDay;i<=uptoD;i++){const d=`${M}-${pad(i)}`;if(!byDay[d])zero.push(d)}
  const ovl=logs.filter(l=>l.ovl),reasons={};ovl.forEach(l=>{const r=l.reason||'Khác';reasons[r]=(reasons[r]||0)+1});
  const curMon=monday(new Date()),kwAll=weeks.filter(w=>w.start>=first&&w.start<=last&&w.start<=td),kw=kwAll.filter(w=>w.start<curMon),running=kwAll.length>kw.length;
  const wk=kw.map(w=>({start:w.start,score:score(w),plan:w.tasks.reduce((a,t)=>a+(+t.kpi||0)*60,0),act:(w.logs||[]).reduce((a,l)=>a+(+l.min||0),0),closed:!!w.closed,done:w.start<monday(new Date())}));
